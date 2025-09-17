@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include "clock.h"
 #include "wifi_handler.h"
+#include "epd_driver.h"
 
 // 记录上次同步时间
 unsigned long lastSyncTime = 0;
@@ -20,6 +21,12 @@ void setup() {
     setTimeFromNTP();
     lastSyncTime = millis();
   }
+  
+  // 初始化墨水屏
+  initEPD();
+  
+  // 显示日期和时间
+  displayDateTime();
 }
 void loop() {
   // 每30分钟同步一次时间
@@ -30,6 +37,12 @@ void loop() {
     }
   }
   
-  // 可以在这里添加其他需要定期执行的代码
+  // 每分钟更新一次屏幕显示
+  static unsigned long lastDisplayTime = 0;
+  if (millis() - lastDisplayTime >= 60000) {
+    displayDateTime();
+    lastDisplayTime = millis();
+  }
+  
   delay(1000);
 }
