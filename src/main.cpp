@@ -5,10 +5,10 @@
 #include "epd_driver.h"
 #include "weather_handler.h"
 
-// 记录上次同步时间
-unsigned long lastSyncTime = 0;
-// 同步间隔（30分钟）
-const unsigned long syncInterval = 30 * 60 * 1000;
+// 记录上次更新时间
+unsigned long lastUpdateTime = 0;
+// 更新间隔（10分钟）
+const unsigned long updateInterval = 10 * 60 * 1000;
 
 void setup() {
   Serial.begin(115200);
@@ -20,7 +20,7 @@ void setup() {
   if (scanAndConnectToWiFi()) {
     // 连接成功后同步时间
     setTimeFromNTP();
-    lastSyncTime = millis();
+    lastUpdateTime = millis();
   }
   
   // 初始化墨水屏
@@ -30,19 +30,15 @@ void setup() {
   displayDateTime();
 }
 void loop() {
-  // 每30分钟同步一次时间
-  if (millis() - lastSyncTime >= syncInterval) {
+  // 每10分钟更新一次：时间、天气，然后刷新屏幕
+  if (millis() - lastUpdateTime >= updateInterval) {
     if (isWiFiConnected()) {
+      // 同步时间
       syncTimeWithNTP();
-      lastSyncTime = millis();
     }
-  }
-  
-  // 每10分钟更新一次屏幕显示
-  static unsigned long lastDisplayTime = 0;
-  if (millis() - lastDisplayTime >= 600000) {
+    // 更新屏幕显示（包含天气信息）
     displayDateTime();
-    lastDisplayTime = millis();
+    lastUpdateTime = millis();
   }
   
   delay(1000);
