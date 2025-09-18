@@ -1,6 +1,7 @@
 #include "epd_driver.h"
 #include "clock.h"
 #include "lunar.h"
+#include "weather_handler.h"
 #include <RTClib.h>
 #include <U8g2_for_Adafruit_GFX.h>
 
@@ -28,7 +29,6 @@ void initEPD() {
   // 清屏
   epd.setFullWindow();
   epd.firstPage();
-  do
   {
     epd.fillScreen(GxEPD_WHITE);
   }
@@ -37,8 +37,54 @@ void initEPD() {
   Serial.println("EPD initialized!");
 }
 
+// 显示天气信息
+void displayWeatherInfo(const WeatherInfo& weatherInfo) {
+  // 定义边距
+  const uint16_t MARGIN = 10;
+  
+  // 准备第一行天气信息: 温度 湿度
+  String line1 = "温度 " + weatherInfo.temperature + "℃ 湿度 " + weatherInfo.humidity + "%";
+  
+  // 准备第二行天气信息: 天气现象 风向 风力
+  String line2 = weatherInfo.weather + " " + weatherInfo.winddirection + "风 " + weatherInfo.windpower + "级别";
+  
+  // 设置字体和颜色
+  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
+  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  
+  // 计算文本宽度以实现右对齐
+  uint16_t line1Width = u8g2Fonts.getUTF8Width(line1.c_str());
+  uint16_t line2Width = u8g2Fonts.getUTF8Width(line2.c_str());
+  
+  // 计算右对齐的X坐标
+  uint16_t line1X = epd.width() - line1Width - MARGIN;
+  uint16_t line2X = epd.width() - line2Width - MARGIN;
+  
+  // 在右上角显示天气信息
+  u8g2Fonts.setCursor(line1X, 30);
+  u8g2Fonts.print(line1);
+  
+  u8g2Fonts.setCursor(line2X, 45);
+  u8g2Fonts.print(line2);
+}
+
 // 显示日期和时间
 void displayDateTime() {
+  // 获取天气数据
+  WeatherInfo weatherInfo;
+  bool weatherSuccess = fetchWeatherData(weatherInfo);
+  
+  // 如果获取天气数据失败，使用默认值
+  if (!weatherSuccess) {
+    Serial.println("Failed to fetch weather data, using default values");
+    weatherInfo.weather = "未知";
+    weatherInfo.temperature = "--";
+    weatherInfo.winddirection = "未知";
+    weatherInfo.windpower = "--";
+    weatherInfo.humidity = "--";
+  }
+  
   // 获取RTC对象
   RTC_DS1307& rtc = getRTC();
   DateTime now = rtc.now();
@@ -67,12 +113,8 @@ void displayDateTime() {
     u8g2Fonts.setCursor(MARGIN, 30);
     u8g2Fonts.print(dateStr);
     
-    // 显示时间 (右对齐，带边距)
-    // int16_t x1, y1;
-    // uint16_t w, h;
-    // w = u8g2Fonts.getUTF8Width(timeStr);
-    // u8g2Fonts.setCursor(epd.width() - w - MARGIN, 30);
-    // u8g2Fonts.print(timeStr);
+    // 显示天气信息 (右对齐)
+    displayWeatherInfo(weatherInfo);
     
     // 在第二行画一条横线 (带左右边距)
     epd.drawLine(MARGIN, 40, (epd.width() - MARGIN)/2, 40, GxEPD_BLACK);

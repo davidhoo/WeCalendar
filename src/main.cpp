@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "wifi_handler.h"
 #include "epd_driver.h"
+#include "weather_handler.h"
 
 // 记录上次同步时间
 unsigned long lastSyncTime = 0;
