@@ -15,7 +15,7 @@ void updateDateTimeAndWeather() {
   // 检查WiFi连接状态
   if (isWiFiConnected()) {
     // 1. 通过NTP获取时间
-    syncTimeWithNTP();
+    setTimeFromNTP();
     
     // 2. 获取天气信息（在displayDateTime中完成）
     // 3. 更新在屏幕上

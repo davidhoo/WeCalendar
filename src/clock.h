@@ -7,7 +7,6 @@
 // 函数声明
 void initNTP();
 void setTimeFromNTP();
-void syncTimeWithNTP();
 unsigned long getCurrentTime();
 
 #endif

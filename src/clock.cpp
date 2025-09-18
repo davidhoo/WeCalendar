@@ -28,11 +28,6 @@ void setTimeFromNTP() {
   Serial.println("NTP time update timeout");
 }
 
-// 同步时间与NTP（用于定期同步）
-void syncTimeWithNTP() {
-  setTimeFromNTP();
-}
-
 // 获取当前时间（Unix时间戳）
 unsigned long getCurrentTime() {
   return time(nullptr);
