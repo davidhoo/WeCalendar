@@ -13,11 +13,11 @@ const unsigned long updateInterval = 10 * 60 * 1000;
 void setup() {
   Serial.begin(115200);
   
-  // 初始化NTP
-  initNTP();
   
   // 扫描并连接WiFi
   if (scanAndConnectToWiFi()) {
+    // 初始化NTP
+    initNTP();
     // 连接成功后同步时间
     setTimeFromNTP();
     lastUpdateTime = millis();
