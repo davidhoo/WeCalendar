@@ -68,14 +68,14 @@ void displayDateTime() {
     u8g2Fonts.print(dateStr);
     
     // 显示时间 (右对齐，带边距)
-    int16_t x1, y1;
-    uint16_t w, h;
-    w = u8g2Fonts.getUTF8Width(timeStr);
-    u8g2Fonts.setCursor(epd.width() - w - MARGIN, 30);
-    u8g2Fonts.print(timeStr);
+    // int16_t x1, y1;
+    // uint16_t w, h;
+    // w = u8g2Fonts.getUTF8Width(timeStr);
+    // u8g2Fonts.setCursor(epd.width() - w - MARGIN, 30);
+    // u8g2Fonts.print(timeStr);
     
     // 在第二行画一条横线 (带左右边距)
-    epd.drawLine(MARGIN, 40, epd.width() - MARGIN, 40, GxEPD_BLACK);
+    epd.drawLine(MARGIN, 40, (epd.width() - MARGIN)/2, 40, GxEPD_BLACK);
     
     // 在横线下方显示农历信息
     // 使用u8g2内置的中文字体
@@ -132,7 +132,7 @@ void displayDateTime() {
     // 垂直顶对齐
     // 对于u8g2_font_logisoso92_tn字体，估计高度为92像素
     uint16_t textHeight = 92;
-    uint16_t textY = boxY + textHeight + 20;  // 顶部对齐，减去5是为了更好地对齐
+    uint16_t textY = boxY + textHeight + 20;  // 顶部对齐
     
     // 设置光标位置并显示日期
     u8g2Fonts.setCursor(textX, textY);
