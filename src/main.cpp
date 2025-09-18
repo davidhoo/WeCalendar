@@ -10,34 +10,50 @@ unsigned long lastUpdateTime = 0;
 // 更新间隔（10分钟）
 const unsigned long updateInterval = 10 * 60 * 1000;
 
+// 更新时间和天气信息的函数
+void updateDateTimeAndWeather() {
+  // 检查WiFi连接状态
+  if (isWiFiConnected()) {
+    // 1. 通过NTP获取时间
+    syncTimeWithNTP();
+    
+    // 2. 获取天气信息（在displayDateTime中完成）
+    // 3. 更新在屏幕上
+    displayDateTime();
+  } else {
+    Serial.println("WiFi not connected, skipping update");
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   
+  // 初始化墨水屏
+  initEPD();
   
   // 扫描并连接WiFi
   if (scanAndConnectToWiFi()) {
     // 初始化NTP
     initNTP();
-    // 连接成功后同步时间
-    setTimeFromNTP();
+    
+    // WiFi连接成功后执行完整更新流程：
+    // 1. 通过NTP获取时间
+    // 2. 获取天气信息
+    // 3. 更新在屏幕上
+    updateDateTimeAndWeather();
+    
     lastUpdateTime = millis();
-  }
-  
-  // 初始化墨水屏
-  initEPD();
-  
-  // 显示日期和时间
-  displayDateTime();
-}
-void loop() {
-  // 每10分钟更新一次：时间、天气，然后刷新屏幕
-  if (millis() - lastUpdateTime >= updateInterval) {
-    if (isWiFiConnected()) {
-      // 同步时间
-      syncTimeWithNTP();
-    }
-    // 更新屏幕显示（包含天气信息）
+  } else {
+    Serial.println("Failed to connect to WiFi");
+    // 即使WiFi连接失败，也显示初始屏幕内容
     displayDateTime();
+  }
+}
+
+void loop() {
+  // 确保wifi正常的情况下，每10分钟重复执行更新流程
+  if (millis() - lastUpdateTime >= updateInterval) {
+    updateDateTimeAndWeather();
     lastUpdateTime = millis();
   }
   

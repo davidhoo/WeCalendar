@@ -3,7 +3,6 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <NTPClient.h>
 
 // 函数声明
 void initNTP();

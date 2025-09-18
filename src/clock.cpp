@@ -1,40 +1,39 @@
 #include "clock.h"
 #include <WiFi.h>
-#include <NTPClient.h>
-#include <WiFiUdp.h>
-
-// NTP客户端配置
-WiFiUDP ntpUDP;
-NTPClient timeClient(ntpUDP, "pool.ntp.org", 8*3600, 30*60*1000); // UTC+8时区，每30分钟更新一次
 
 // 初始化NTP
 void initNTP() {
-  timeClient.begin();
+  // 配置NTP服务器和时区
+  configTime(8 * 3600, 0, "ntp.aliyun.com", "ntp1.aliyun.com", "ntp2.aliyun.com");
+  Serial.println("NTP initialized with Aliyun servers");
 }
 
 // 从NTP获取时间
 void setTimeFromNTP() {
   Serial.println("Getting time from NTP...");
   
-  timeClient.update();
+  // 等待时间同步
+  unsigned long startWait = millis();
+  while (millis() - startWait < 5000) {  // 等待最多5秒
+    time_t now = time(nullptr);
+    if (now > 1000000000) {  // 检查时间是否已同步
+      Serial.print("NTP time: ");
+      Serial.println(now);
+      Serial.println("NTP time updated!");
+      return;
+    }
+    delay(100);
+  }
   
-  unsigned long epochTime = timeClient.getEpochTime();
-  Serial.print("NTP time: ");
-  Serial.println(epochTime);
-  Serial.println("NTP time updated!");
+  Serial.println("NTP time update timeout");
 }
 
 // 同步时间与NTP（用于定期同步）
 void syncTimeWithNTP() {
-  timeClient.update();
-  
-  unsigned long epochTime = timeClient.getEpochTime();
-  Serial.print("NTP time: ");
-  Serial.println(epochTime);
-  Serial.println("NTP time updated!");
+  setTimeFromNTP();
 }
 
 // 获取当前时间（Unix时间戳）
 unsigned long getCurrentTime() {
-  return timeClient.getEpochTime();
+  return time(nullptr);
 }
