@@ -1,5 +1,6 @@
 #include "epd_driver.h"
 #include "clock.h"
+#include "lunar.h"
 #include <RTClib.h>
 #include <U8g2_for_Adafruit_GFX.h>
 
@@ -75,6 +76,33 @@ void displayDateTime() {
     
     // 在第二行画一条横线 (带左右边距)
     epd.drawLine(MARGIN, 40, epd.width() - MARGIN, 40, GxEPD_BLACK);
+    
+    // 在横线下方显示农历信息
+    // 使用u8g2内置的中文字体
+    u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    
+    // 获取农历日期字符串
+    String lunarDate = getChineseWeekday(now.dayOfTheWeek()) + " 农历 " + getLunarDateString(now.year(), now.month(), now.day());
+    
+    // 左对齐显示农历信息
+    uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDate.c_str());
+    uint16_t lunarX = MARGIN;  // 使用与日期相同的左边距
+    
+    // 设置光标位置并显示农历信息
+    u8g2Fonts.setCursor(lunarX, 60);
+    u8g2Fonts.print(lunarDate);
+    
+    // 获取天干地支日期字符串
+    String ganzhiDate = getGanZhiDateString(now.year(), now.month(), now.day());
+    
+    // 在农历信息下方显示天干地支信息
+    u8g2Fonts.setCursor(lunarX, 80);
+    u8g2Fonts.print(ganzhiDate);
+    
+    // 恢复默认字体
+    u8g2Fonts.setFont(u8g2_font_lubB14_tn);
   }
   while (epd.nextPage());
   
