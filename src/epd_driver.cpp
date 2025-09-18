@@ -101,8 +101,130 @@ void displayDateTime() {
     u8g2Fonts.setCursor(lunarX, 80);
     u8g2Fonts.print(ganzhiDate);
     
-    // 恢复默认字体
-    u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+    // 在天干地支下方绘制一个最大的方框
+    // 定义方框的边距
+    const uint16_t BOX_MARGIN = 5;
+    // 计算方框的位置和尺寸
+    uint16_t boxX = BOX_MARGIN;
+    uint16_t boxY = 90;  // 在天干地支信息下方留一些空间
+    uint16_t boxWidth = epd.width() - 2 * BOX_MARGIN;
+    uint16_t boxHeight = epd.height() - boxY - BOX_MARGIN;
+    
+    // 绘制方框（使用4条线组成矩形框）
+    epd.drawLine(boxX, boxY, boxX + boxWidth, boxY, GxEPD_BLACK);  // 顶部线
+    epd.drawLine(boxX, boxY, boxX, boxY + boxHeight, GxEPD_BLACK);  // 左侧线
+    epd.drawLine(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 右侧线
+    epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
+    // 在方框内显示公历日期（只显示日）
+    // 格式化日期字符串（只显示日，不带前导零）
+    char dayStr[3];
+    sprintf(dayStr, "%d", now.day());
+    
+    // 使用指定的字体
+    u8g2Fonts.setFont(u8g2_font_logisoso92_tn);
+    u8g2Fonts.setForegroundColor(GxEPD_RED);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    
+    // 计算文本宽度以实现左右居中对齐
+    uint16_t textWidth = u8g2Fonts.getUTF8Width(dayStr);
+    uint16_t textX = boxX + (boxWidth - textWidth) / 2;
+    
+    // 垂直顶对齐
+    // 对于u8g2_font_logisoso92_tn字体，估计高度为92像素
+    uint16_t textHeight = 92;
+    uint16_t textY = boxY + textHeight + 20;  // 顶部对齐，减去5是为了更好地对齐
+    
+    // 设置光标位置并显示日期
+    u8g2Fonts.setCursor(textX, textY);
+    u8g2Fonts.print(dayStr);
+    
+    // 在日期下方绘制一条横线，左右两侧距离外面方框10像素
+    // 计算横线的位置
+    uint16_t lineY = textY + 10;  // 在日期下方10像素处
+    uint16_t lineStartX = boxX + 10;  // 方框内左侧留10像素边距
+    uint16_t lineEndX = boxX + boxWidth - 10;  // 方框内右侧留10像素边距
+    
+    // 绘制横线
+    // 绘制横线
+    epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
+    
+    // 在横线下方显示文字描述
+    // 使用指定的字体
+    u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    
+    // 定义文字内容
+    const char* description = "故事主线是越狱……姜武这个冒充抗日英雄的投机分子，被抓进731后一边给日本人当翻译，一边寻找逃生机会，最终被鬼子的残暴点燃怒火，开始反抗。大部分时间都是在讲男主的出逃计划，像密室逃脱一样不停闯关，闯到中药房我都惊呆了，柜子垒了三层楼高跟古灵阁似的。";
+    
+    // 计算文字显示区域
+    uint16_t textAreaX = boxX + 20;  // 左边距20像素
+    uint16_t textAreaWidth = boxWidth - 40;  // 总宽度减去左右边距各20像素
+    uint16_t textAreaY = lineY + 20;  // 在横线下方5像素处开始显示
+    // 使用U8G2的文本换行功能来显示多行文本
+    uint16_t currentY = textAreaY;
+    uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
+    const char* textPtr = description;
+    
+    // 逐行显示文本，直到所有文本都显示完毕或超出方框范围
+    while (strlen(textPtr) > 0 && currentY < boxY + boxHeight - 5) {  // 确保不超出方框底部
+        // 使用更简单的方法来计算当前行能显示的字符数
+        uint16_t charsToShow = 0;
+        uint16_t currentWidth = 0;
+        
+        // 逐字符计算，直到达到行宽限制
+        const char* tempPtr = textPtr;
+        while (*tempPtr != '\0') {
+            // 创建一个临时字符串，包含从textPtr到tempPtr的所有字符
+            uint16_t tempLen = tempPtr - textPtr + 1;
+            char tempStr[200];
+            strncpy(tempStr, textPtr, tempLen);
+            tempStr[tempLen] = '\0';
+            
+            // 计算当前字符串的宽度
+            uint16_t strWidth = u8g2Fonts.getUTF8Width(tempStr);
+            
+            // 如果加上这个字符会超出宽度限制，则停止
+            if (strWidth > textAreaWidth) {
+                break;
+            }
+            
+            // 更新字符数和指针
+            charsToShow = tempLen;
+            tempPtr++;
+            
+            // 处理UTF-8多字节字符
+            // 检查是否是多字节字符的开始
+            if ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0) {
+                // 这是一个多字节字符的延续字节，继续移动指针
+                while ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0 && *tempPtr != '\0') {
+                    tempPtr++;
+                }
+            }
+        }
+        
+        // 如果没有字符可以显示，则退出循环
+        if (charsToShow == 0) {
+            break;
+        }
+        
+        // 创建当前行的文本缓冲区
+        char lineBuffer[200];  // 足够大的缓冲区
+        strncpy(lineBuffer, textPtr, charsToShow);
+        lineBuffer[charsToShow] = '\0';
+        
+        // 显示当前行文本
+        u8g2Fonts.setCursor(textAreaX, currentY);
+        u8g2Fonts.print(lineBuffer);
+        
+        // 更新指针和Y位置
+        // 移动textPtr到下一行的开始位置
+        textPtr += charsToShow;
+        currentY += lineHeight + 5;  // 增加5像素行距
+    }
+   
+   // 恢复默认字体
+   u8g2Fonts.setFont(u8g2_font_lubB14_tn);
   }
   while (epd.nextPage());
   
