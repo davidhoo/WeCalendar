@@ -13,8 +13,8 @@ const unsigned long syncInterval = 30 * 60 * 1000;
 void setup() {
   Serial.begin(115200);
   
-  // 初始化RTC
-  initRTC();
+  // 初始化NTP
+  initNTP();
   
   // 扫描并连接WiFi
   if (scanAndConnectToWiFi()) {

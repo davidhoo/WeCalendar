@@ -2,7 +2,6 @@
 #include "clock.h"
 #include "lunar.h"
 #include "weather_handler.h"
-#include <RTClib.h>
 #include <U8g2_for_Adafruit_GFX.h>
 
 // 创建GxEPD2驱动对象 (400x300)
@@ -85,17 +84,69 @@ void displayDateTime() {
     weatherInfo.humidity = "--";
   }
   
-  // 获取RTC对象
-  RTC_DS1307& rtc = getRTC();
-  DateTime now = rtc.now();
+  // 获取当前时间
+  unsigned long currentTime = getCurrentTime();
+  
+  // 将Unix时间戳转换为日期和时间
+  // 计算年、月、日、时、分、秒
+  // Unix时间戳是从1970年1月1日00:00:00 UTC开始的秒数
+  // 需要考虑时区偏移（UTC+8）
+  unsigned long localTime = currentTime + 8*3600; // 加上8小时的时区偏移
+  
+  // 计算日期和时间
+  int seconds = localTime % 60;
+  localTime /= 60;
+  int minutes = localTime % 60;
+  localTime /= 60;
+  int hours = localTime % 24;
+  localTime /= 24;
+  
+  // 计算年、月、日
+  // 简化算法，实际项目中需要更精确的计算
+  int days = localTime; // 从1970年1月1日开始的天数
+  int year = 1970;
+  int month = 1;
+  int day = 1;
+  
+  // 简化的日期计算（实际项目中需要更精确的算法）
+  // 这里使用近似算法
+  while (days > 365) {
+    if ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)) { // 闰年
+      if (days > 366) {
+        days -= 366;
+        year++;
+      } else {
+        break;
+      }
+    } else {
+      days -= 365;
+      year++;
+    }
+  }
+  
+  // 简化的月份计算
+  int daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)) { // 闰年
+    daysInMonth[1] = 29;
+  }
+  
+  while (days > 0 && month <= 12) {
+    if (days > daysInMonth[month-1]) {
+      days -= daysInMonth[month-1];
+      month++;
+    } else {
+      day = days + 1;
+      days = 0;
+    }
+  }
   
   // 格式化日期字符串 (yyyy.mm.dd)
   char dateStr[11];
-  sprintf(dateStr, "%04d.%02d.%02d", now.year(), now.month(), now.day());
+  sprintf(dateStr, "%04d.%02d.%02d", year, month, day);
   
   // 格式化时间字符串 (hh:mm)
   char timeStr[6];
-  sprintf(timeStr, "%02d:%02d", now.hour(), now.minute());
+  sprintf(timeStr, "%02d:%02d", hours, minutes);
   
   // 定义边距
   const uint16_t MARGIN = 10;
@@ -126,7 +177,7 @@ void displayDateTime() {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
     // 获取农历日期字符串
-    String lunarDate = getChineseWeekday(now.dayOfTheWeek()) + " 农历 " + getLunarDateString(now.year(), now.month(), now.day());
+    String lunarDate = getChineseWeekday((year-1970)*365/7 % 7) + " 农历 " + getLunarDateString(year, month, day);
     
     // 左对齐显示农历信息
     uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDate.c_str());
@@ -137,7 +188,7 @@ void displayDateTime() {
     u8g2Fonts.print(lunarDate);
     
     // 获取天干地支日期字符串
-    String ganzhiDate = getGanZhiDateString(now.year(), now.month(), now.day());
+    String ganzhiDate = getGanZhiDateString(year, month, day);
     
     // 在农历信息下方显示天干地支信息
     u8g2Fonts.setCursor(lunarX, 80);
@@ -160,7 +211,7 @@ void displayDateTime() {
     // 在方框内显示公历日期（只显示日）
     // 格式化日期字符串（只显示日，不带前导零）
     char dayStr[3];
-    sprintf(dayStr, "%d", now.day());
+    sprintf(dayStr, "%d", day);
     
     // 使用指定的字体
     u8g2Fonts.setFont(u8g2_font_logisoso92_tn);

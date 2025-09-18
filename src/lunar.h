@@ -2,7 +2,6 @@
 #define LUNAR_H
 
 #include <Arduino.h>
-#include <RTClib.h>
 
 // 农历信息结构体
 struct LunarDate {

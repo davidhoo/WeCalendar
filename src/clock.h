@@ -2,16 +2,13 @@
 #define CLOCK_H
 
 #include <Arduino.h>
-#include <Wire.h>
-#include <RTClib.h>
+#include <WiFi.h>
+#include <NTPClient.h>
 
 // 函数声明
-void initRTC();
+void initNTP();
 void setTimeFromNTP();
 void syncTimeWithNTP();
-void printTime();
-
-// 获取RTC对象的引用
-RTC_DS1307& getRTC();
+unsigned long getCurrentTime();
 
 #endif
