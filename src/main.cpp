@@ -37,9 +37,9 @@ void loop() {
     }
   }
   
-  // 每分钟更新一次屏幕显示
+  // 每10分钟更新一次屏幕显示
   static unsigned long lastDisplayTime = 0;
-  if (millis() - lastDisplayTime >= 60000) {
+  if (millis() - lastDisplayTime >= 600000) {
     displayDateTime();
     lastDisplayTime = millis();
   }

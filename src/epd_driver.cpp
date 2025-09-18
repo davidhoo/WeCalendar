@@ -1,25 +1,37 @@
 #include "epd_driver.h"
 #include "clock.h"
-#include <Adafruit_GFX.h>
-#include <Adafruit_EPD.h>
 #include <RTClib.h>
+#include <U8g2_for_Adafruit_GFX.h>
 
-// 创建SSD1619A驱动对象 (400x300)
-Adafruit_SSD1619 epd(400, 300, EPD_DC, EPD_RST, EPD_CS, EPD_BUSY);
+// 创建GxEPD2驱动对象 (400x300)
+GxEPD2_3C<GxEPD2_420c_Z96, GxEPD2_420c_Z96::HEIGHT> epd(GxEPD2_420c_Z96(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+
+// 创建U8G2字体对象
+U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
 // 初始化墨水屏
 void initEPD() {
   Serial.println("Initializing EPD...");
   
-  // 初始化SPI
-  SPI.begin(EPD_SCL, -1, EPD_SDI, EPD_CS);
-  
   // 初始化EPD
-  epd.begin();
+  epd.init(115200, true, 2, false); // USE THIS for Waveshare boards with "clever" reset circuit, 2ms reset pulse
+  
+  // 设置旋转和镜像
+  // epd.setRotation(2); // 旋转180度
+  epd.mirror(true); // 使用镜像
+  
+  // 初始化并设置U8G2字体
+  u8g2Fonts.begin(epd);
+  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
   
   // 清屏
-  epd.clearBuffer();
-  epd.display();
+  epd.setFullWindow();
+  epd.firstPage();
+  do
+  {
+    epd.fillScreen(GxEPD_WHITE);
+  }
+  while (epd.nextPage());
   
   Serial.println("EPD initialized!");
 }
@@ -30,37 +42,42 @@ void displayDateTime() {
   RTC_DS1307& rtc = getRTC();
   DateTime now = rtc.now();
   
-  // 清除缓冲区
-  epd.clearBuffer();
-  
-  // 设置文本大小和颜色
-  epd.setTextSize(2);
-  epd.setTextColor(EPD_BLACK);
-  
   // 格式化日期字符串 (yyyy.mm.dd)
   char dateStr[11];
   sprintf(dateStr, "%04d.%02d.%02d", now.year(), now.month(), now.day());
-  
-  // 显示日期 (左对齐)
-  epd.setCursor(0, 0);
-  epd.print(dateStr);
   
   // 格式化时间字符串 (hh:mm)
   char timeStr[6];
   sprintf(timeStr, "%02d:%02d", now.hour(), now.minute());
   
-  // 计算时间字符串的宽度以实现右对齐
-  int16_t x1, y1;
-  uint16_t w, h;
-  epd.getTextBounds(timeStr, 0, 0, &x1, &y1, &w, &h);
-  
-  // 显示时间 (右对齐)
-  epd.setCursor(epd.width() - w, 0);
-  epd.print(timeStr);
-  
-  // 在第二行画一条横线
-  epd.drawLine(0, 30, epd.width(), 30, EPD_BLACK);
+  // 定义边距
+  const uint16_t MARGIN = 10;
   
   // 显示到屏幕
-  epd.display();
+  epd.setFullWindow();
+  epd.firstPage();
+  do
+  {
+    epd.fillScreen(GxEPD_WHITE);
+    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    
+    // 显示日期 (左对齐，带边距)
+    u8g2Fonts.setCursor(MARGIN, 30);
+    u8g2Fonts.print(dateStr);
+    
+    // 显示时间 (右对齐，带边距)
+    int16_t x1, y1;
+    uint16_t w, h;
+    w = u8g2Fonts.getUTF8Width(timeStr);
+    u8g2Fonts.setCursor(epd.width() - w - MARGIN, 30);
+    u8g2Fonts.print(timeStr);
+    
+    // 在第二行画一条横线 (带左右边距)
+    epd.drawLine(MARGIN, 40, epd.width() - MARGIN, 40, GxEPD_BLACK);
+  }
+  while (epd.nextPage());
+  
+  // 进入休眠模式以节省电量
+  epd.hibernate();
 }

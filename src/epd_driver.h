@@ -2,19 +2,21 @@
 #define EPD_DRIVER_H
 
 #include <Arduino.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_EPD.h>
+#include <GxEPD2_BW.h>
+#include <GxEPD2_3C.h>
+#include <U8g2_for_Adafruit_GFX.h>
 
 // 墨水屏引脚定义
 #define EPD_CS     5
 #define EPD_DC     16
 #define EPD_RST    17
 #define EPD_BUSY   4
-#define EPD_SDI    23
-#define EPD_SCL    18
 
-// 创建SSD1619A驱动对象
-extern Adafruit_SSD1619 epd;
+// 创建GxEPD2驱动对象 (400x300)
+extern GxEPD2_3C<GxEPD2_420c_Z96, GxEPD2_420c_Z96::HEIGHT> epd;
+
+// U8G2字体对象
+extern U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
 // 函数声明
 void initEPD();
