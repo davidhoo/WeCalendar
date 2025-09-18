@@ -43,10 +43,10 @@ void displayWeatherInfo(const WeatherInfo& weatherInfo) {
   const uint16_t MARGIN = 10;
   
   // 准备第一行天气信息: 温度 湿度
-  String line1 = "温度 " + weatherInfo.temperature + "℃ 湿度 " + weatherInfo.humidity + "%";
+  String line1 = "温度" + weatherInfo.temperature + "℃ 湿度" + weatherInfo.humidity + "%";
   
   // 准备第二行天气信息: 天气现象 风向 风力
-  String line2 = weatherInfo.weather + " " + weatherInfo.winddirection + "风 " + weatherInfo.windpower + "级别";
+  String line2 = weatherInfo.weather + " " + weatherInfo.winddirection + "风 " + weatherInfo.windpower + "级";
   
   // 设置字体和颜色
   u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
@@ -65,7 +65,7 @@ void displayWeatherInfo(const WeatherInfo& weatherInfo) {
   u8g2Fonts.setCursor(line1X, 30);
   u8g2Fonts.print(line1);
   
-  u8g2Fonts.setCursor(line2X, 45);
+  u8g2Fonts.setCursor(line2X, 55);
   u8g2Fonts.print(line2);
 }
 
