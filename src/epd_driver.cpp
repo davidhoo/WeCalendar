@@ -68,22 +68,8 @@ void displayWeatherInfo(const WeatherInfo& weatherInfo) {
   u8g2Fonts.print(line2);
 }
 
-// 显示日期和时间
-void displayDateTime() {
-  // 获取天气数据
-  WeatherInfo weatherInfo;
-  bool weatherSuccess = fetchWeatherData(weatherInfo);
-  
-  // 如果获取天气数据失败，使用默认值
-  if (!weatherSuccess) {
-    Serial.println("Failed to fetch weather data, using default values");
-    weatherInfo.weather = "未知";
-    weatherInfo.temperature = "--";
-    weatherInfo.winddirection = "未知";
-    weatherInfo.windpower = "--";
-    weatherInfo.humidity = "--";
-  }
-  
+// 显示整个屏幕内容
+void displayScreen(const WeatherInfo& weatherInfo) {
   // 获取当前时间
   unsigned long currentTime = getCurrentTime();
   

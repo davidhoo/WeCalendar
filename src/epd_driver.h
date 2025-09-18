@@ -21,7 +21,7 @@ extern U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
 // 函数声明
 void initEPD();
-void displayDateTime();
+void displayScreen(const WeatherInfo& weatherInfo);
 void displayWeatherInfo(const WeatherInfo& weatherInfo);
 
 #endif

@@ -17,9 +17,22 @@ void updateDateTimeAndWeather() {
     // 1. 通过NTP获取时间
     setTimeFromNTP();
     
-    // 2. 获取天气信息（在displayDateTime中完成）
+    // 2. 获取天气信息
+    WeatherInfo weatherInfo;
+    bool weatherSuccess = fetchWeatherData(weatherInfo);
+    
+    // 如果获取天气数据失败，使用默认值
+    if (!weatherSuccess) {
+      Serial.println("Failed to fetch weather data, using default values");
+      weatherInfo.weather = "未知";
+      weatherInfo.temperature = "--";
+      weatherInfo.winddirection = "未知";
+      weatherInfo.windpower = "--";
+      weatherInfo.humidity = "--";
+    }
+    
     // 3. 更新在屏幕上
-    displayDateTime();
+    displayScreen(weatherInfo);
   } else {
     Serial.println("WiFi not connected, skipping update");
   }
@@ -46,7 +59,14 @@ void setup() {
   } else {
     Serial.println("Failed to connect to WiFi");
     // 即使WiFi连接失败，也显示初始屏幕内容
-    displayDateTime();
+    // 使用默认天气信息
+    WeatherInfo defaultWeather;
+    defaultWeather.weather = "未知";
+    defaultWeather.temperature = "--";
+    defaultWeather.winddirection = "未知";
+    defaultWeather.windpower = "--";
+    defaultWeather.humidity = "--";
+    displayScreen(defaultWeather);
   }
 }
 
