@@ -269,19 +269,6 @@ String getLunarDateString(int solarYear, int solarMonth, int solarDay) {
   return result;
 }
 
-// 获取中文星期几
-String getChineseWeekday(int weekday) {
-  const char* weekdays[] = {
-    "周日", "周一", "周二", "周三", "周四", "周五", "周六"
-  };
-  
-  if (weekday >= 0 && weekday <= 6) {
-    return String(weekdays[weekday]);
-  } else {
-    return "未知";
-  }
-}
-
 // 获取天干地支日期字符串
 String getGanZhiDateString(int solarYear, int solarMonth, int solarDay) {
   // 天干数组

@@ -91,4 +91,21 @@ void getCurrentDateTime(DateTimeInfo& dateTime) {
       days = 0;
     }
   }
+  
+  // 计算星期几 (0=Sunday, 1=Monday, ..., 6=Saturday)
+  // 1970年1月1日是星期四，所以加4
+  dateTime.weekday = (dateTime.days + 4) % 7;
+}
+
+// 获取中文星期几
+String getChineseWeekday(int weekday) {
+  const char* weekdays[] = {
+    "周日", "周一", "周二", "周三", "周四", "周五", "周六"
+  };
+  
+  if (weekday >= 0 && weekday <= 6) {
+    return String(weekdays[weekday]);
+  } else {
+    return "未知";
+  }
 }

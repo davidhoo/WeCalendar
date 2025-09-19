@@ -108,7 +108,7 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
     // 获取农历日期字符串
-    String lunarDate = getChineseWeekday((dateTime.year-1970)*365/7 % 7) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
+    String lunarDate = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
     
     // 左对齐显示农历信息
     uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDate.c_str());
