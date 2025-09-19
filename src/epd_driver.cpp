@@ -2,6 +2,7 @@
 #include "clock.h"
 #include "lunar.h"
 #include "weather_handler.h"
+#include "poem_handler.h"
 #include <U8g2_for_Adafruit_GFX.h>
 
 // 创建GxEPD2驱动对象 (400x300)
@@ -69,7 +70,7 @@ void displayWeatherInfo(const WeatherInfo& weatherInfo) {
 }
 
 // 显示整个屏幕内容
-void displayScreen(const WeatherInfo& weatherInfo) {
+void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
   // 获取当前时间
   unsigned long currentTime = getCurrentTime();
   
@@ -226,16 +227,14 @@ void displayScreen(const WeatherInfo& weatherInfo) {
     // 绘制横线
     // 绘制横线
     epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
-    
-    // 在横线下方显示文字描述
+    // 在横线下方显示诗词信息
     // 使用指定的字体
     u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
-    // 定义文字内容
-    const char* description = "故事主线是越狱……姜武这个冒充抗日英雄的投机分子，被抓进731后一边给日本人当翻译，一边寻找逃生机会，最终被鬼子的残暴点燃怒火，开始反抗。大部分时间都是在讲男主的出逃计划，像密室逃脱一样不停闯关，闯到中药房我都惊呆了，柜子垒了三层楼高跟古灵阁似的。";
-    
+    // 显示诗词内容
+    const char* content = poemInfo.content.c_str();
     // 计算文字显示区域
     uint16_t textAreaX = boxX + 20;  // 左边距20像素
     uint16_t textAreaWidth = boxWidth - 40;  // 总宽度减去左右边距各20像素
@@ -243,13 +242,12 @@ void displayScreen(const WeatherInfo& weatherInfo) {
     // 使用U8G2的文本换行功能来显示多行文本
     uint16_t currentY = textAreaY;
     uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-    const char* textPtr = description;
+    const char* textPtr = content;
     
     // 逐行显示文本，直到所有文本都显示完毕或超出方框范围
     while (strlen(textPtr) > 0 && currentY < boxY + boxHeight - 5) {  // 确保不超出方框底部
         // 使用更简单的方法来计算当前行能显示的字符数
         uint16_t charsToShow = 0;
-        uint16_t currentWidth = 0;
         
         // 逐字符计算，直到达到行宽限制
         const char* tempPtr = textPtr;
@@ -287,8 +285,11 @@ void displayScreen(const WeatherInfo& weatherInfo) {
             break;
         }
         
-        // 创建当前行的文本缓冲区
+        // 创建当前行的文本缓冲区，确保不会溢出
         char lineBuffer[200];  // 足够大的缓冲区
+        if (charsToShow >= sizeof(lineBuffer)) {
+            charsToShow = sizeof(lineBuffer) - 1;  // 为null终止符留出空间
+        }
         strncpy(lineBuffer, textPtr, charsToShow);
         lineBuffer[charsToShow] = '\0';
         
@@ -298,15 +299,34 @@ void displayScreen(const WeatherInfo& weatherInfo) {
         
         // 更新指针和Y位置
         // 移动textPtr到下一行的开始位置
-        textPtr += charsToShow;
+        // 确保正确处理UTF-8字符
+        const char* nextPtr = textPtr;
+        for (uint16_t i = 0; i < charsToShow && *nextPtr != '\0'; i++) {
+            nextPtr++;
+            // 处理UTF-8多字节字符
+            if ((*(nextPtr - 1) & 0x80) != 0) {
+                if ((*(nextPtr - 1) & 0x40) != 0) {
+                    // 这是一个多字节字符的开始
+                    // 跳过后续的延续字节
+                    while ((*nextPtr & 0x80) != 0 && (*nextPtr & 0x40) == 0 && *nextPtr != '\0') {
+                        nextPtr++;
+                    }
+                }
+            }
+        }
+        textPtr = nextPtr;
         currentY += lineHeight + 5;  // 增加5像素行距
     }
-   
+    // 显示诗词出处和作者（右对齐）
+    String originAuthor = poemInfo.origin + " - " + poemInfo.author;
+    uint16_t originAuthorWidth = u8g2Fonts.getUTF8Width(originAuthor.c_str());
+    uint16_t originAuthorX = epd.width() - originAuthorWidth - 10;  // 右边距10像素
+    
+    // 在内容下方显示出处和作者
+    u8g2Fonts.setCursor(originAuthorX, currentY + 5);
+    u8g2Fonts.print(originAuthor);
    // 恢复默认字体
    u8g2Fonts.setFont(u8g2_font_lubB14_tn);
   }
   while (epd.nextPage());
-  
-  // 进入休眠模式以节省电量
-  epd.hibernate();
 }

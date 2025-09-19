@@ -4,12 +4,12 @@
 #include "wifi_handler.h"
 #include "epd_driver.h"
 #include "weather_handler.h"
+#include "poem_handler.h"
 
 // 记录上次更新时间
 unsigned long lastUpdateTime = 0;
 // 更新间隔（10分钟）
 const unsigned long updateInterval = 10 * 60 * 1000;
-
 // 更新时间和天气信息的函数
 void updateDateTimeAndWeather() {
   // 检查WiFi连接状态
@@ -31,8 +31,21 @@ void updateDateTimeAndWeather() {
       weatherInfo.humidity = "--";
     }
     
-    // 3. 更新在屏幕上
-    displayScreen(weatherInfo);
+    // 3. 获取诗词信息
+    PoemInfo poemInfo;
+    bool poemSuccess = fetchPoemData(poemInfo);
+    
+    // 如果获取诗词数据失败，使用默认值
+    if (!poemSuccess) {
+      Serial.println("Failed to fetch poem data, using default values");
+      poemInfo.content = "未能获取到诗词数据";
+      poemInfo.origin = "未知";
+      poemInfo.author = "未知";
+      poemInfo.category = "未知";
+    }
+    
+    // 4. 更新在屏幕上
+    displayScreen(weatherInfo, poemInfo);
   } else {
     Serial.println("WiFi not connected, skipping update");
   }
@@ -59,6 +72,7 @@ void setup() {
   } else {
     Serial.println("Failed to connect to WiFi");
     // 即使WiFi连接失败，也显示初始屏幕内容
+    // 即使WiFi连接失败，也显示初始屏幕内容
     // 使用默认天气信息
     WeatherInfo defaultWeather;
     defaultWeather.weather = "未知";
@@ -66,7 +80,14 @@ void setup() {
     defaultWeather.winddirection = "未知";
     defaultWeather.windpower = "--";
     defaultWeather.humidity = "--";
-    displayScreen(defaultWeather);
+    
+    // 使用默认诗词信息
+    PoemInfo defaultPoem;
+    defaultPoem.content = "未能获取到诗词数据";
+    defaultPoem.origin = "未知";
+    defaultPoem.author = "未知";
+    defaultPoem.category = "未知";
+    displayScreen(defaultWeather, defaultPoem);
   }
 }
 

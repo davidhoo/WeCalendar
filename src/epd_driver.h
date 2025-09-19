@@ -6,6 +6,7 @@
 #include <GxEPD2_3C.h>
 #include <U8g2_for_Adafruit_GFX.h>
 #include "weather_handler.h"
+#include "poem_handler.h"
 
 // 墨水屏引脚定义
 #define EPD_CS     5
@@ -21,7 +22,7 @@ extern U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
 // 函数声明
 void initEPD();
-void displayScreen(const WeatherInfo& weatherInfo);
+void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo);
 void displayWeatherInfo(const WeatherInfo& weatherInfo);
 
 #endif
