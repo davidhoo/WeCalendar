@@ -98,4 +98,28 @@ LunarDate solarToLunar(int solarYear, int solarMonth, int solarDay);
 String getLunarDateString(int solarYear, int solarMonth, int solarDay);
 String getGanZhiDateString(int solarYear, int solarMonth, int solarDay);
 
+// 节气文本数组
+extern const char* JIEQI_TEXT[24];
+
+// 天干文本数组
+extern const char* TIANGAN_TEXT[10];
+
+// 地支文本数组
+extern const char* DIZHI_TEXT[12];
+
+// 生肖文本数组
+extern const char* SHENGXIAO_TEXT[12];
+
+// 根据当前公历月份计算每日的农历
+void getLunarMonthDays(int year, int month, int* result);
+
+// 计算节气在本年的日期
+void getJieQiDates(int year, int* jqList);
+
+// 计算天干
+int getTianGan(int year);
+
+// 计算地支（与生肖同）
+int getDiZhi(int year);
+
 #endif

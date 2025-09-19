@@ -108,15 +108,15 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
     // 获取农历日期字符串
-    String lunarDate = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
+    String lunarDateString = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
     
     // 左对齐显示农历信息
-    uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDate.c_str());
+    uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDateString.c_str());
     uint16_t lunarX = MARGIN;  // 使用与日期相同的左边距
     
     // 设置光标位置并显示农历信息
     u8g2Fonts.setCursor(lunarX, 60);
-    u8g2Fonts.print(lunarDate);
+    u8g2Fonts.print(lunarDateString);
     
     // 获取天干地支日期字符串
     String ganzhiDate = getGanZhiDateString(dateTime.year, dateTime.month, dateTime.day);
@@ -139,10 +139,13 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     epd.drawLine(boxX, boxY, boxX, boxY + boxHeight, GxEPD_BLACK);  // 左侧线
     epd.drawLine(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 右侧线
     epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
-    // 在方框内显示公历日期（只显示日）
+    // 在方框内显示农历日期（只显示日）
+    // 获取农历日期
+    LunarDate lunarDate = solarToLunar(dateTime.year, dateTime.month, dateTime.day);
+    // 在方框内显示农历日期（只显示日）
     // 格式化日期字符串（只显示日，不带前导零）
     char dayStr[3];
-    sprintf(dayStr, "%d", dateTime.day);
+    sprintf(dayStr, "%d", lunarDate.day);
     
     // 使用指定的字体
     u8g2Fonts.setFont(u8g2_font_logisoso92_tn);
@@ -161,7 +164,6 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     // 设置光标位置并显示日期
     u8g2Fonts.setCursor(textX, textY);
     u8g2Fonts.print(dayStr);
-    
     // 在日期下方绘制一条横线，左右两侧距离外面方框10像素
     // 计算横线的位置
     uint16_t lineY = textY + 10;  // 在日期下方10像素处
