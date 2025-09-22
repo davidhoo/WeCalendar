@@ -122,4 +122,7 @@ int getTianGan(int year);
 // 计算地支（与生肖同）
 int getDiZhi(int year);
 
+// 计算从1983年12月1日到指定日期的天数差
+int daysSinceBaseDate(int year, int month, int day);
+
 #endif

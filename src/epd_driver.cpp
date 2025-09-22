@@ -141,11 +141,10 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
     // 在方框内显示农历日期（只显示日）
     // 获取农历日期
-    LunarDate lunarDate = solarToLunar(dateTime.year, dateTime.month, dateTime.day);
-    // 在方框内显示农历日期（只显示日）
+
     // 格式化日期字符串（只显示日，不带前导零）
     char dayStr[3];
-    sprintf(dayStr, "%d", lunarDate.day);
+    sprintf(dayStr, "%d", dateTime.day);
     
     // 使用指定的字体
     u8g2Fonts.setFont(u8g2_font_logisoso92_tn);
