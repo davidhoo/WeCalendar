@@ -178,105 +178,37 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
-    // 显示诗词内容
-    const char* content = poemInfo.content.c_str();
+    // 使用统一的文本换行处理函数，默认每行33个字符
+    String formattedContent = formatTextWithLineBreaks(poemInfo.content, 80);
+    
     // 计算文字显示区域
     uint16_t textAreaX = boxX + 20;  // 左边距20像素
-    uint16_t textAreaWidth = boxWidth - 40;  // 总宽度减去左右边距各20像素
-    uint16_t textAreaY = lineY + 20;  // 在横线下方5像素处开始显示
-    // 使用U8G2的文本换行功能来显示多行文本
-    uint16_t currentY = textAreaY;
+    uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
     uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-    const char* textPtr = content;
+    uint16_t currentY = textAreaY;
     
-    // 逐行显示文本，直到所有文本都显示完毕或超出方框范围
-    while (strlen(textPtr) > 0 && currentY < boxY + boxHeight - 5) {  // 确保不超出方框底部
-        // 计算当前行能显示的字符数
-        uint16_t charsToShow = 0;
-        uint16_t strWidth = 0;
-        
-        // 逐字符计算，直到达到行宽限制
-        const char* tempPtr = textPtr;
-        while (*tempPtr != '\0') {
-            // 计算加上当前字符后的字符串宽度
-            uint16_t tempLen = tempPtr - textPtr + 1;
-            char tempStr[200];
-            strncpy(tempStr, textPtr, tempLen);
-            tempStr[tempLen] = '\0';
-            
-            // 计算当前字符串的宽度
-            strWidth = u8g2Fonts.getUTF8Width(tempStr);
-            
-            // 如果加上这个字符会超出宽度限制，则停止
-            if (strWidth > textAreaWidth) {
-                break;
-            }
-            
-            // 更新字符数和指针
-            charsToShow = tempLen;
-            tempPtr++;
-            
-            // 处理UTF-8多字节字符
-            // 检查是否是多字节字符的开始
-            if ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0) {
-                // 这是一个多字节字符的延续字节，继续移动指针
-                while ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0 && *tempPtr != '\0') {
-                    tempPtr++;
-                }
-            }
-        }
-        
-        // 如果没有字符可以显示，则退出循环
-        if (charsToShow == 0) {
-            // 至少显示一个字符，即使它超出了宽度限制
-            if (*textPtr != '\0') {
-                charsToShow = 1;
-                // 处理UTF-8多字节字符
-                const char* tempPtr = textPtr;
-                tempPtr++;
-                if ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0) {
-                    // 这是一个多字节字符的延续字节，继续移动指针
-                    while ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0 && *tempPtr != '\0') {
-                        tempPtr++;
-                    }
-                    charsToShow = tempPtr - textPtr;
-                }
-            } else {
-                break;
-            }
-        }
-        
-        // 创建当前行的文本缓冲区，确保不会溢出
-        char lineBuffer[200];  // 足够大的缓冲区
-        if (charsToShow >= sizeof(lineBuffer)) {
-            charsToShow = sizeof(lineBuffer) - 1;  // 为null终止符留出空间
-        }
-        strncpy(lineBuffer, textPtr, charsToShow);
-        lineBuffer[charsToShow] = '\0';
+    // 按行显示格式化后的文本
+    int lineStart = 0;
+    int lineEnd;
+    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxY + boxHeight - 5) {
+        // 提取当前行
+        String line = formattedContent.substring(lineStart, lineEnd);
         
         // 显示当前行文本
         u8g2Fonts.setCursor(textAreaX, currentY);
-        u8g2Fonts.print(lineBuffer);
+        u8g2Fonts.print(line);
         
-        // 更新指针和Y位置
-        // 移动textPtr到下一行的开始位置
-        // 确保正确处理UTF-8字符
-        const char* nextPtr = textPtr;
-        for (uint16_t i = 0; i < charsToShow && *nextPtr != '\0'; i++) {
-            nextPtr++;
-            // 处理UTF-8多字节字符
-            if ((*(nextPtr - 1) & 0x80) != 0) {
-                if ((*(nextPtr - 1) & 0x40) != 0) {
-                    // 这是一个多字节字符的开始
-                    // 跳过后续的延续字节
-                    while ((*nextPtr & 0x80) != 0 && (*nextPtr & 0x40) == 0 && *nextPtr != '\0') {
-                        nextPtr++;
-                    }
-                }
-            }
-        }
-        textPtr = nextPtr;
+        // 更新位置
+        lineStart = lineEnd + 1;
         currentY += lineHeight + 5;  // 增加5像素行距
+    }
+    
+    // 显示最后一行（如果没有换行符）
+    if (lineStart < formattedContent.length() && currentY < boxY + boxHeight - 5) {
+        String lastLine = formattedContent.substring(lineStart);
+        u8g2Fonts.setCursor(textAreaX, currentY);
+        u8g2Fonts.print(lastLine);
+        currentY += lineHeight + 5;
     }
     // 显示诗词出处和作者（右对齐）
     String originAuthor = poemInfo.origin + " - " + poemInfo.author;
@@ -401,106 +333,37 @@ void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& wei
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
-    // 显示微博内容
-    const char* content = weiboInfo.content.c_str();
+    // 使用统一的文本换行处理函数，默认每行33个字符
+    String formattedContent = formatTextWithLineBreaks(weiboInfo.content, 80);
+    
     // 计算文字显示区域
     uint16_t textAreaX = boxX + 20;  // 左边距20像素
-    uint16_t textAreaWidth = boxWidth - 40;  // 总宽度减去左右边距各20像素
     uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
-    
-    // 使用U8G2的文本换行功能来显示多行文本
-    uint16_t currentY = textAreaY;
     uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-    const char* textPtr = content;
+    uint16_t currentY = textAreaY;
     
-    // 逐行显示文本，直到所有文本都显示完毕或超出方框范围
-    while (strlen(textPtr) > 0 && currentY < boxY + boxHeight - 5) {  // 确保不超出方框底部
-        // 计算当前行能显示的字符数
-        uint16_t charsToShow = 0;
-        uint16_t strWidth = 0;
-        
-        // 逐字符计算，直到达到行宽限制
-        const char* tempPtr = textPtr;
-        while (*tempPtr != '\0') {
-            // 计算加上当前字符后的字符串宽度
-            uint16_t tempLen = tempPtr - textPtr + 1;
-            char tempStr[200];
-            strncpy(tempStr, textPtr, tempLen);
-            tempStr[tempLen] = '\0';
-            
-            // 计算当前字符串的宽度
-            strWidth = u8g2Fonts.getUTF8Width(tempStr);
-            
-            // 如果加上这个字符会超出宽度限制，则停止
-            if (strWidth > textAreaWidth) {
-                break;
-            }
-            
-            // 更新字符数和指针
-            charsToShow = tempLen;
-            tempPtr++;
-            
-            // 处理UTF-8多字节字符
-            // 检查是否是多字节字符的开始
-            if ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0) {
-                // 这是一个多字节字符的延续字节，继续移动指针
-                while ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0 && *tempPtr != '\0') {
-                    tempPtr++;
-                }
-            }
-        }
-        
-        // 如果没有字符可以显示，则退出循环
-        if (charsToShow == 0) {
-            // 至少显示一个字符，即使它超出了宽度限制
-            if (*textPtr != '\0') {
-                charsToShow = 1;
-                // 处理UTF-8多字节字符
-                const char* tempPtr = textPtr;
-                tempPtr++;
-                if ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0) {
-                    // 这是一个多字节字符的延续字节，继续移动指针
-                    while ((*tempPtr & 0x80) != 0 && (*tempPtr & 0x40) == 0 && *tempPtr != '\0') {
-                        tempPtr++;
-                    }
-                    charsToShow = tempPtr - textPtr;
-                }
-            } else {
-                break;
-            }
-        }
-        
-        // 创建当前行的文本缓冲区，确保不会溢出
-        char lineBuffer[200];  // 足够大的缓冲区
-        if (charsToShow >= sizeof(lineBuffer)) {
-            charsToShow = sizeof(lineBuffer) - 1;  // 为null终止符留出空间
-        }
-        strncpy(lineBuffer, textPtr, charsToShow);
-        lineBuffer[charsToShow] = '\0';
+    // 按行显示格式化后的文本
+    int lineStart = 0;
+    int lineEnd;
+    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxY + boxHeight - 5) {
+        // 提取当前行
+        String line = formattedContent.substring(lineStart, lineEnd);
         
         // 显示当前行文本
         u8g2Fonts.setCursor(textAreaX, currentY);
-        u8g2Fonts.print(lineBuffer);
+        u8g2Fonts.print(line);
         
-        // 更新指针和Y位置
-        // 移动textPtr到下一行的开始位置
-        // 确保正确处理UTF-8字符
-        const char* nextPtr = textPtr;
-        for (uint16_t i = 0; i < charsToShow && *nextPtr != '\0'; i++) {
-            nextPtr++;
-            // 处理UTF-8多字节字符
-            if ((*(nextPtr - 1) & 0x80) != 0) {
-                if ((*(nextPtr - 1) & 0x40) != 0) {
-                    // 这是一个多字节字符的开始
-                    // 跳过后续的延续字节
-                    while ((*nextPtr & 0x80) != 0 && (*nextPtr & 0x40) == 0 && *nextPtr != '\0') {
-                        nextPtr++;
-                    }
-                }
-            }
-        }
-        textPtr = nextPtr;
+        // 更新位置
+        lineStart = lineEnd + 1;
         currentY += lineHeight + 5;  // 增加5像素行距
+    }
+    
+    // 显示最后一行（如果没有换行符）
+    if (lineStart < formattedContent.length() && currentY < boxY + boxHeight - 5) {
+        String lastLine = formattedContent.substring(lineStart);
+        u8g2Fonts.setCursor(textAreaX, currentY);
+        u8g2Fonts.print(lastLine);
+        currentY += lineHeight + 5;
     }
     
     // 显示微博标识（右对齐）
@@ -516,4 +379,49 @@ void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& wei
    u8g2Fonts.setFont(u8g2_font_lubB14_tn);
   }
   while (epd.nextPage());
+}
+
+// 统一的文本换行处理函数
+// 计算字符宽度：数字和英文占半个位置，其他占一个位置
+String formatTextWithLineBreaks(const String& text, int maxCharsPerLine) {
+  String result = "";
+  float currentLineLength = 0.0;
+  int lineStart = 0;
+  
+  for (int i = 0; i < text.length(); i++) {
+    char c = text.charAt(i);
+    
+    // 处理换行符
+    if (c == '\n') {
+      result += text.substring(lineStart, i) + "\n";
+      lineStart = i + 1;
+      currentLineLength = 0.0;
+      continue;
+    }
+    
+    // 计算字符宽度
+    float charWidth = 1.0; // 默认中文字符占一个位置
+    if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+      charWidth = 0.5; // 数字和英文占半个位置
+    }
+    
+    // 检查是否需要换行
+    if (currentLineLength + charWidth > maxCharsPerLine) {
+      // 如果当前行不为空，先换行
+      if (lineStart < i) {
+        result += text.substring(lineStart, i) + "\n";
+        lineStart = i;
+        currentLineLength = 0.0;
+      }
+    }
+    
+    currentLineLength += charWidth;
+  }
+  
+  // 添加最后一行
+  if (lineStart < text.length()) {
+    result += text.substring(lineStart);
+  }
+  
+  return result;
 }

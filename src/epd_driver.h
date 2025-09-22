@@ -26,4 +26,7 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo);
 void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& weiboInfo);
 void displayWeatherInfo(const WeatherInfo& weatherInfo);
 
+// 统一的文本换行处理函数
+String formatTextWithLineBreaks(const String& text, int maxCharsPerLine);
+
 #endif
