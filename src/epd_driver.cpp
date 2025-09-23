@@ -94,9 +94,9 @@ bool EPDManager::updateContentData() {
 
 void EPDManager::updateDisplay() {
   if (currentMode == DISPLAY_POEM) {
-    displayScreen(currentWeather, currentPoem);
+    displayScreen();
   } else {
-    displayScreenWithWeibo(currentWeather, currentWeibo);
+    displayScreenWithWeibo();
   }
 }
 
@@ -189,7 +189,8 @@ void initEPD() {
 }
 
 // 显示天气信息
-void displayWeatherInfo(const WeatherInfo& weatherInfo) {
+void displayWeatherInfo() {
+  const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
   // 定义边距
   const uint16_t MARGIN = 10;
   
@@ -220,8 +221,9 @@ void displayWeatherInfo(const WeatherInfo& weatherInfo) {
   u8g2Fonts.print(line2);
 }
 
-// 显示整个屏幕内容
-void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
+// 显示日期信息区域（年月日、横线、农历、天干地支）
+// 显示日期信息区域（年月日、横线、农历、天干地支）
+void displayDateSection() {
   // 获取当前日期和时间信息
   DateTimeInfo dateTime;
   getCurrentDateTime(dateTime);
@@ -229,6 +231,48 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
   // 格式化日期字符串 (yyyy.mm.dd)
   char dateStr[11];
   sprintf(dateStr, "%04d.%02d.%02d", dateTime.year, dateTime.month, dateTime.day);
+  
+  // 定义边距
+  const uint16_t MARGIN = 10;
+  
+  // 设置年月日的字体和颜色
+  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  
+  // 显示日期 (左对齐，带边距)
+  u8g2Fonts.setCursor(MARGIN, 30);
+  u8g2Fonts.print(dateStr);
+  
+  // 在第二行画一条横线 (带左右边距)
+  epd.drawLine(MARGIN, 40, (epd.width() - MARGIN)/2, 40, GxEPD_BLACK);
+  
+  // 切换到中文字体显示农历和天干地支信息
+  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
+  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  
+  // 获取农历日期字符串
+  String lunarDateString = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
+  
+  // 左对齐显示农历信息
+  u8g2Fonts.setCursor(MARGIN, 60);
+  u8g2Fonts.print(lunarDateString);
+  
+  // 获取天干地支日期字符串
+  String ganzhiDate = getGanZhiDateString(dateTime.year, dateTime.month, dateTime.day);
+  
+  // 在农历信息下方显示天干地支信息
+  u8g2Fonts.setCursor(MARGIN, 80);
+  u8g2Fonts.print(ganzhiDate);
+}
+// 显示整个屏幕内容
+void displayScreen() {
+  const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
+  const PoemInfo& poemInfo = epdManager.getCurrentPoem();
+  // 获取当前日期和时间信息
+  DateTimeInfo dateTime;
+  getCurrentDateTime(dateTime);
   
   // 定义边距
   const uint16_t MARGIN = 10;
@@ -242,39 +286,11 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
-    // 显示日期 (左对齐，带边距)
-    u8g2Fonts.setCursor(MARGIN, 30);
-    u8g2Fonts.print(dateStr);
+    // 显示日期信息区域（使用独立方法）
+    displayDateSection();
     
     // 显示天气信息 (右对齐)
-    displayWeatherInfo(weatherInfo);
-    
-    // 在第二行画一条横线 (带左右边距)
-    epd.drawLine(MARGIN, 40, (epd.width() - MARGIN)/2, 40, GxEPD_BLACK);
-    
-    // 在横线下方显示农历信息
-    // 使用u8g2内置的中文字体
-    u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    
-    // 获取农历日期字符串
-    String lunarDateString = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
-    
-    // 左对齐显示农历信息
-    uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDateString.c_str());
-    uint16_t lunarX = MARGIN;  // 使用与日期相同的左边距
-    
-    // 设置光标位置并显示农历信息
-    u8g2Fonts.setCursor(lunarX, 60);
-    u8g2Fonts.print(lunarDateString);
-    
-    // 获取天干地支日期字符串
-    String ganzhiDate = getGanZhiDateString(dateTime.year, dateTime.month, dateTime.day);
-    
-    // 在农历信息下方显示天干地支信息
-    u8g2Fonts.setCursor(lunarX, 80);
-    u8g2Fonts.print(ganzhiDate);
+    displayWeatherInfo();
     
     // 在天干地支下方绘制一个最大的方框
     // 定义方框的边距
@@ -375,14 +391,12 @@ void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo) {
   while (epd.nextPage());
 }
 // 显示整个屏幕内容（微博版本）
-void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& weiboInfo) {
+void displayScreenWithWeibo() {
+  const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
+  const WeiboInfo& weiboInfo = epdManager.getCurrentWeibo();
   // 获取当前日期和时间信息
   DateTimeInfo dateTime;
   getCurrentDateTime(dateTime);
-  
-  // 格式化日期字符串 (yyyy.mm.dd)
-  char dateStr[11];
-  sprintf(dateStr, "%04d.%02d.%02d", dateTime.year, dateTime.month, dateTime.day);
   
   // 定义边距
   const uint16_t MARGIN = 10;
@@ -396,39 +410,11 @@ void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& wei
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
-    // 显示日期 (左对齐，带边距)
-    u8g2Fonts.setCursor(MARGIN, 30);
-    u8g2Fonts.print(dateStr);
+    // 显示日期信息区域（使用独立方法）
+    displayDateSection();
     
     // 显示天气信息 (右对齐)
-    displayWeatherInfo(weatherInfo);
-    
-    // 在第二行画一条横线 (带左右边距)
-    epd.drawLine(MARGIN, 40, (epd.width() - MARGIN)/2, 40, GxEPD_BLACK);
-    
-    // 在横线下方显示农历信息
-    // 使用u8g2内置的中文字体
-    u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    
-    // 获取农历日期字符串
-    String lunarDateString = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
-    
-    // 左对齐显示农历信息
-    uint16_t lunarWidth = u8g2Fonts.getUTF8Width(lunarDateString.c_str());
-    uint16_t lunarX = MARGIN;  // 使用与日期相同的左边距
-    
-    // 设置光标位置并显示农历信息
-    u8g2Fonts.setCursor(lunarX, 60);
-    u8g2Fonts.print(lunarDateString);
-    
-    // 获取天干地支日期字符串
-    String ganzhiDate = getGanZhiDateString(dateTime.year, dateTime.month, dateTime.day);
-    
-    // 在农历信息下方显示天干地支信息
-    u8g2Fonts.setCursor(lunarX, 80);
-    u8g2Fonts.print(ganzhiDate);
+    displayWeatherInfo();
     
     // 在天干地支下方绘制一个最大的方框
     // 定义方框的边距

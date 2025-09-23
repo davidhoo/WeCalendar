@@ -55,6 +55,11 @@ public:
   void forceUpdate();
   DisplayMode getCurrentMode() const { return currentMode; }
   
+  // 数据访问方法
+  const WeatherInfo& getCurrentWeather() const { return currentWeather; }
+  const PoemInfo& getCurrentPoem() const { return currentPoem; }
+  const WeiboInfo& getCurrentWeibo() const { return currentWeibo; }
+  
   // WiFi状态相关
   void setWiFiConnected(bool connected);
   bool isWiFiRequired() const;
@@ -71,9 +76,10 @@ extern U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
 // 低级函数声明（保持向后兼容）
 void initEPD();
-void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo);
-void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& weiboInfo);
-void displayWeatherInfo(const WeatherInfo& weatherInfo);
+void displayScreen();
+void displayScreenWithWeibo();
+void displayWeatherInfo();
+void displayDateSection();
 
 // 统一的文本换行处理函数
 String formatTextWithLineBreaks(const String& text, int maxCharsPerLine);
