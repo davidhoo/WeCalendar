@@ -7,30 +7,50 @@ const char* password = "urtheone";
 
 // 连接WiFi
 bool connectToWiFi() {
-  Serial.println("Connecting to WiFi...");
-  WiFi.begin(targetSSID, password);
+  const int maxRetries = 3;
   
-  unsigned long startAttemptTime = millis();
-  
-  // 连接最多等待10秒
-  while (WiFi.status() != WL_CONNECTED && millis() - startAttemptTime < 10000) {
-    delay(1000);
-    Serial.print(".");
+  for (int retry = 1; retry <= maxRetries; retry++) {
+    Serial.print("Connecting to WiFi... (Attempt ");
+    Serial.print(retry);
+    Serial.print("/");
+    Serial.print(maxRetries);
+    Serial.println(")");
+    
+    WiFi.begin(targetSSID, password);
+    
+    unsigned long startAttemptTime = millis();
+    
+    // 连接最多等待10秒
+    while (WiFi.status() != WL_CONNECTED && millis() - startAttemptTime < 10000) {
+      delay(1000);
+      Serial.print(".");
+    }
+    
+    Serial.println();
+    
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.println("WiFi connected!");
+      Serial.print("IP address: ");
+      Serial.println(WiFi.localIP());
+      return true;
+    } else {
+      Serial.print("Failed to connect to WiFi (Attempt ");
+      Serial.print(retry);
+      Serial.print("/");
+      Serial.print(maxRetries);
+      Serial.println(")");
+      
+      // 如果不是最后一次重试，等待2秒再重试
+      if (retry < maxRetries) {
+        Serial.println("Retrying in 2 seconds...");
+        delay(2000);
+      }
+    }
   }
   
-  Serial.println();
-  
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("WiFi connected!");
-    Serial.print("IP address: ");
-    Serial.println(WiFi.localIP());
-    return true;
-  } else {
-    Serial.println("Failed to connect to WiFi");
-    return false;
-  }
+  Serial.println("All connection attempts failed");
+  return false;
 }
-
 // 扫描WiFi并连接到目标网络
 bool scanAndConnectToWiFi() {
   Serial.println("Scanning WiFi networks...");
