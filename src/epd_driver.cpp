@@ -93,11 +93,7 @@ bool EPDManager::updateContentData() {
 }
 
 void EPDManager::updateDisplay() {
-  if (currentMode == DISPLAY_POEM) {
-    displayScreen();
-  } else {
-    displayScreenWithWeibo();
-  }
+  displayScreen();
 }
 
 void EPDManager::toggleDisplayMode() {
@@ -292,8 +288,7 @@ BoxInfo drawMaxBoxBelowGanZhi() {
   return boxInfo;
 }
 
-// 显示整个屏幕内容
-// 显示整个屏幕内容
+// 显示整个屏幕内容，根据currentMode决定显示诗词还是微博
 void displayScreen() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
   // 获取当前日期和时间信息
@@ -353,12 +348,16 @@ void displayScreen() {
     // 绘制横线
     // 绘制横线
     epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
-    // 在横线下方显示诗词信息
-    displayPoemInfo(boxInfo, lineY);
+    
+    // 根据currentMode显示诗词或微博信息
+    if (epdManager.getCurrentMode() == DISPLAY_POEM) {
+      displayPoemInfo(boxInfo, lineY);
+    } else {
+      displayWeiboInfo(boxInfo, lineY);
+    }
   }
   while (epd.nextPage());
 }
-
 // 显示诗词信息
 void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY) {
   const PoemInfo& poemInfo = epdManager.getCurrentPoem();
@@ -414,121 +413,61 @@ void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY) {
   u8g2Fonts.setFont(u8g2_font_lubB14_tn);
 }
 
-// 显示整个屏幕内容（微博版本）
-void displayScreenWithWeibo() {
-  const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
+// 显示微博热门内容
+void displayWeiboInfo(const BoxInfo& boxInfo, uint16_t lineY) {
   const WeiboInfo& weiboInfo = epdManager.getCurrentWeibo();
-  // 获取当前日期和时间信息
-  DateTimeInfo dateTime;
-  getCurrentDateTime(dateTime);
   
-  // 定义边距
-  const uint16_t MARGIN = 10;
+  // 使用指定的字体
+  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
+  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
   
-  // 显示到屏幕
-  epd.setFullWindow();
-  epd.firstPage();
-  do
-  {
-    epd.fillScreen(GxEPD_WHITE);
-    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    
-    // 显示日期信息区域（使用独立方法）
-    displayDateSection();
-    
-    // 显示天气信息 (右对齐)
-    displayWeatherInfo();
-    
-    // 在天干地支下方绘制一个最大的方框并获取方框信息
-    BoxInfo boxInfo = drawMaxBoxBelowGanZhi();
-    
-    // 在方框内显示农历日期（只显示日）
-    // 获取农历日期
-    // 格式化日期字符串（只显示日，不带前导零）
-    char dayStr[3];
-    sprintf(dayStr, "%d", dateTime.day);
-    
-    // 使用指定的字体
-    u8g2Fonts.setFont(u8g2_font_logisoso92_tn);
-    u8g2Fonts.setForegroundColor(GxEPD_RED);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    
-    // 计算文本宽度以实现左右居中对齐
-    uint16_t textWidth = u8g2Fonts.getUTF8Width(dayStr);
-    uint16_t textX = boxInfo.x + (boxInfo.width - textWidth) / 2;
-    
-    // 垂直顶对齐
-    // 对于u8g2_font_logisoso92_tn字体，估计高度为92像素
-    uint16_t textHeight = 92;
-    uint16_t textY = boxInfo.y + textHeight + 20;  // 顶部对齐
-    
-    // 设置光标位置并显示日期
-    u8g2Fonts.setCursor(textX, textY);
-    u8g2Fonts.print(dayStr);
-    
-    // 在日期下方绘制一条横线，左右两侧距离外面方框10像素
-    // 计算横线的位置
-    uint16_t lineY = textY + 10;  // 在日期下方10像素处
-    uint16_t lineStartX = boxInfo.x + 10;  // 方框内左侧留10像素边距
-    uint16_t lineEndX = boxInfo.x + boxInfo.width - 10;  // 方框内右侧留10像素边距
-    
-    // 绘制横线
-    epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
-    
-    // 在横线下方显示微博热门内容
-    // 使用指定的字体
-    u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    
-    // 使用统一的文本换行处理函数，默认每行33个字符
-    String formattedContent = formatTextWithLineBreaks(weiboInfo.content, 80);
-    
-    // 计算文字显示区域
-    uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
-    uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
-    uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-    uint16_t currentY = textAreaY;
-    
-    // 按行显示格式化后的文本
-    int lineStart = 0;
-    int lineEnd;
-    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
-        // 提取当前行
-        String line = formattedContent.substring(lineStart, lineEnd);
-        
-        // 显示当前行文本
-        u8g2Fonts.setCursor(textAreaX, currentY);
-        u8g2Fonts.print(line);
-        
-        // 更新位置
-        lineStart = lineEnd + 1;
-        currentY += lineHeight + 5;  // 增加5像素行距
-    }
-    
-    // 显示最后一行（如果没有换行符）
-    if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
-        String lastLine = formattedContent.substring(lineStart);
-        u8g2Fonts.setCursor(textAreaX, currentY);
-        u8g2Fonts.print(lastLine);
-        currentY += lineHeight + 5;
-    }
-    
-    // 显示微博标识（右对齐）
-    String weiboLabel = "微博热门";
-    uint16_t weiboLabelWidth = u8g2Fonts.getUTF8Width(weiboLabel.c_str());
-    uint16_t weiboLabelX = epd.width() - weiboLabelWidth - 10;  // 右边距10像素
-    
-    // 在内容下方显示微博标识
-    u8g2Fonts.setCursor(weiboLabelX, currentY + 5);
-    u8g2Fonts.print(weiboLabel);
-    
-   // 恢复默认字体
-   u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+  // 使用统一的文本换行处理函数，默认每行80个字符
+  String formattedContent = formatTextWithLineBreaks(weiboInfo.content, 80);
+  
+  // 计算文字显示区域
+  uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
+  uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
+  uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
+  uint16_t currentY = textAreaY;
+  
+  // 按行显示格式化后的文本
+  int lineStart = 0;
+  int lineEnd;
+  while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
+      // 提取当前行
+      String line = formattedContent.substring(lineStart, lineEnd);
+      
+      // 显示当前行文本
+      u8g2Fonts.setCursor(textAreaX, currentY);
+      u8g2Fonts.print(line);
+      
+      // 更新位置
+      lineStart = lineEnd + 1;
+      currentY += lineHeight + 5;  // 增加5像素行距
   }
-  while (epd.nextPage());
+  
+  // 显示最后一行（如果没有换行符）
+  if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
+      String lastLine = formattedContent.substring(lineStart);
+      u8g2Fonts.setCursor(textAreaX, currentY);
+      u8g2Fonts.print(lastLine);
+      currentY += lineHeight + 5;
+  }
+  
+  // 显示微博标识（右对齐）
+  String weiboLabel = "微博热门";
+  uint16_t weiboLabelWidth = u8g2Fonts.getUTF8Width(weiboLabel.c_str());
+  uint16_t weiboLabelX = epd.width() - weiboLabelWidth - 10;  // 右边距10像素
+  
+  // 在内容下方显示微博标识
+  u8g2Fonts.setCursor(weiboLabelX, currentY + 5);
+  u8g2Fonts.print(weiboLabel);
+  
+  // 恢复默认字体
+  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
 }
+
 
 // 统一的文本换行处理函数
 // 计算字符宽度：数字和英文占半个位置，其他占一个位置

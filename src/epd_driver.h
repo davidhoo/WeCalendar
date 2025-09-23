@@ -83,13 +83,13 @@ struct BoxInfo {
 };
 
 // 低级函数声明（保持向后兼容）
+// 低级函数声明（保持向后兼容）
 void initEPD();
-void displayScreen();
-void displayScreenWithWeibo();
+void displayScreen(); // 统一的显示函数，根据currentMode决定显示诗词还是微博
 void displayWeatherInfo();
 void displayDateSection();
 void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY);
-
+void displayWeiboInfo(const BoxInfo& boxInfo, uint16_t lineY);
 // 在天干地支下方绘制最大方框
 BoxInfo drawMaxBoxBelowGanZhi();
 
