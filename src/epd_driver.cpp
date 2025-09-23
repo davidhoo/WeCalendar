@@ -184,9 +184,9 @@ bool EPDManager::initialize() {
   // 初始化墨水屏硬件
   initEPD();
   
-  // 显示默认内容（不依赖WiFi）
-  ::updateDisplay();
-  toggleDisplayMode();
+  // 不再显示默认内容，等待数据准备完成后再显示
+  // ::updateDisplay();
+  // toggleDisplayMode();
   
   Serial.println("EPD Manager initialized");
   return true;

@@ -22,12 +22,15 @@ void setup() {
     // 通知EPD管理器WiFi未连接
     epdManager.setWiFiConnected(false);
   }
-  
-  // 2. 初始化EPD管理器（不依赖WiFi）
+  // 2. 初始化EPD管理器（不依赖WiFi，但不显示内容）
   epdManager.initialize();
   
-  // 3. 如果WiFi连接成功，执行首次数据更新
+  // 3. 如果WiFi连接成功，执行首次数据更新并显示
   if (wifiSuccess) {
+    epdManager.forceUpdate();
+  } else {
+    // 如果WiFi连接失败，仍然显示默认数据
+    Serial.println("WiFi connection failed, displaying default data");
     epdManager.forceUpdate();
   }
   
