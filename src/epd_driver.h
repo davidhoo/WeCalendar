@@ -40,7 +40,6 @@ private:
   void initDefaultData();
   bool updateWeatherData();
   bool updateContentData();
-  void updateDisplay();
   void toggleDisplayMode();
   template<typename T>
   bool fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* dataType);
@@ -85,7 +84,7 @@ struct BoxInfo {
 // 低级函数声明（保持向后兼容）
 // 低级函数声明（保持向后兼容）
 void initEPD();
-void displayScreen(); // 统一的显示函数，根据currentMode决定显示诗词还是微博
+void updateDisplay(); // 统一的显示函数，根据currentMode决定显示诗词还是微博
 void displayWeatherInfo();
 void displayDateSection();
 void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY);

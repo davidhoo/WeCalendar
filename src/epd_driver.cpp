@@ -92,9 +92,6 @@ bool EPDManager::updateContentData() {
   }
 }
 
-void EPDManager::updateDisplay() {
-  displayScreen();
-}
 
 void EPDManager::toggleDisplayMode() {
   currentMode = (currentMode == DISPLAY_POEM) ? DISPLAY_WEIBO : DISPLAY_POEM;
@@ -109,7 +106,7 @@ bool EPDManager::initialize() {
   initEPD();
   
   // 显示默认内容（不依赖WiFi）
-  updateDisplay();
+  ::updateDisplay();
   toggleDisplayMode();
   
   Serial.println("EPD Manager initialized");
@@ -122,7 +119,7 @@ void EPDManager::performUpdate() {
   if (!wifiConnected) {
     Serial.println("WiFi not connected, skipping data update");
     // 仍然更新显示（使用缓存数据）
-    updateDisplay();
+    ::updateDisplay();
     toggleDisplayMode();
     return;
   }
@@ -141,7 +138,7 @@ void EPDManager::performUpdate() {
   }
   
   // 4. 更新显示
-  updateDisplay();
+  ::updateDisplay();
   
   // 5. 切换显示模式
   toggleDisplayMode();
@@ -288,8 +285,8 @@ BoxInfo drawMaxBoxBelowGanZhi() {
   return boxInfo;
 }
 
-// 显示整个屏幕内容，根据currentMode决定显示诗词还是微博
-void displayScreen() {
+// 更新显示内容，根据currentMode决定显示诗词还是微博
+void updateDisplay() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
   // 获取当前日期和时间信息
   DateTimeInfo dateTime;
