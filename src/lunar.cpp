@@ -27,13 +27,6 @@ const int LUNAR_CALENDAR_DATA[] =
         0x0D5252, 0x0DAA47, 0x66B53B, 0x056D4F, 0x04AE45, 0x4A4EB9, 0x0A4D4C, 0x0D1541, 0x2D92B5            /*2091-2099*/
 };
 
-// 节气文本数组
-const char *JIEQI_TEXT[24] = {
-    "小寒", "大寒", "立春", "雨水", "惊蛰", "春分",
-    "清明", "谷雨", "立夏", "小满", "芒种", "夏至",
-    "小暑", "大暑", "立秋", "处暑", "白露", "秋分",
-    "寒露", "霜降", "立冬", "小雪", "大雪", "冬至"};
-
 // 天干文本数组
 const char *TIANGAN_TEXT[10] = {"庚", "辛", "壬", "癸", "甲", "乙", "丙", "丁", "戊", "己"}; // 天干
 
@@ -65,7 +58,7 @@ void getLunarMonthDays(int year, int month, int *result)
     }
 
     int daysInMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    if (year % 4 == 0 && year % 100 != 0)
+    if (isLeapYear(year))
     {
         daysInMonth[1] = 29;
     }
@@ -125,11 +118,10 @@ void getLunarMonthDays(int year, int month, int *result)
         }
 
         int lunarMonth = 0;
-        int isLargeMonth = 0;
         int lunarDayInMonth = 0;
         while (1)
         {
-            isLargeMonth = (lunarInfo >> (19 - lunarMonth)) & 0x1;
+            int isLargeMonth = (lunarInfo >> (19 - lunarMonth)) & 0x1;
             lunarDayInMonth = 29 + isLargeMonth;
 
             if (daysCount >= lunarDayInMonth)
@@ -165,27 +157,6 @@ void getLunarMonthDays(int year, int month, int *result)
 
             daysCount++;
         }
-    }
-}
-
-/**
- * 节气计算, 返回节气在本年的日期
- */
-void getJieQiDates(int year, int *jqList)
-{
-    if (year < 1900 || year > 2099)
-    {
-        return;
-    }
-    year = year - 1900; // 计算从1900年开始的积日数
-
-    int d = year / 4;
-    int m = year % 4;
-    int jr = (m == 0) ? (1461 * d - 1) : (1461 * d + 365 * m); // 当年第一天的积日数
-    for (int i = 0; i < 24; i++)
-    {
-        float x = 365.242 * (year) + 6.2 + 15.22 * i - 1.9 * sin(0.262 * i);
-        jqList[i] = (int)(x - jr);
     }
 }
 
@@ -284,13 +255,11 @@ String getGanZhiDateString(int solarYear, int solarMonth, int solarDay)
 
     LunarDate lunarDate = solarToLunar(solarYear, solarMonth, solarDay);
     // 计算月份的天干地支（简化算法）
-    // int monthGanIndex = (solarYear * 12 + solarMonth + 6) % 10;
-    int monthGanIndex = (((solarYear % 5) * 2 +5) % 10 + lunarDate.month -2)%10;
+    int yearBase = (solarYear % 5) * 2;
+    int monthGanIndex = (yearBase + lunarDate.month + 3) % 10;
     int monthZhiIndex = lunarDate.month - 1; // 农历月份对应地支
 
     // 计算日期的天干地支（基于1983年12月1日的精确算法）
-    // dayGanIndex = 从1983年12月1日到今天的天数 mod 10 然后减1
-    // dayZhiIndex = 从1983年12月1日到今天的天数 mod 12 然后减1
     int daysDiff = daysSinceBaseDate(solarYear, solarMonth, solarDay);
     int dayGanIndex = (daysDiff % 10 + 10 - 1) % 10;  // 确保结果为非负数
     int dayZhiIndex = (daysDiff % 12 + 12 - 1) % 12;  // 确保结果为非负数
