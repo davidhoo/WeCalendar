@@ -266,6 +266,32 @@ void displayDateSection() {
   u8g2Fonts.setCursor(MARGIN, 80);
   u8g2Fonts.print(ganzhiDate);
 }
+
+// 在天干地支下方绘制最大方框
+BoxInfo drawMaxBoxBelowGanZhi() {
+  // 定义方框的边距
+  const uint16_t BOX_MARGIN = 5;
+  // 计算方框的位置和尺寸
+  uint16_t boxX = BOX_MARGIN;
+  uint16_t boxY = 90;  // 在天干地支信息下方留一些空间
+  uint16_t boxWidth = epd.width() - 2 * BOX_MARGIN;
+  uint16_t boxHeight = epd.height() - boxY - BOX_MARGIN;
+  
+  // 绘制方框（使用4条线组成矩形框）
+  epd.drawLine(boxX, boxY, boxX + boxWidth, boxY, GxEPD_BLACK);  // 顶部线
+  epd.drawLine(boxX, boxY, boxX, boxY + boxHeight, GxEPD_BLACK);  // 左侧线
+  epd.drawLine(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 右侧线
+  epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
+  
+  // 返回方框信息
+  BoxInfo boxInfo;
+  boxInfo.x = boxX;
+  boxInfo.y = boxY;
+  boxInfo.width = boxWidth;
+  boxInfo.height = boxHeight;
+  return boxInfo;
+}
+
 // 显示整个屏幕内容
 void displayScreen() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
@@ -292,20 +318,9 @@ void displayScreen() {
     // 显示天气信息 (右对齐)
     displayWeatherInfo();
     
-    // 在天干地支下方绘制一个最大的方框
-    // 定义方框的边距
-    const uint16_t BOX_MARGIN = 5;
-    // 计算方框的位置和尺寸
-    uint16_t boxX = BOX_MARGIN;
-    uint16_t boxY = 90;  // 在天干地支信息下方留一些空间
-    uint16_t boxWidth = epd.width() - 2 * BOX_MARGIN;
-    uint16_t boxHeight = epd.height() - boxY - BOX_MARGIN;
+    // 在天干地支下方绘制一个最大的方框并获取方框信息
+    BoxInfo boxInfo = drawMaxBoxBelowGanZhi();
     
-    // 绘制方框（使用4条线组成矩形框）
-    epd.drawLine(boxX, boxY, boxX + boxWidth, boxY, GxEPD_BLACK);  // 顶部线
-    epd.drawLine(boxX, boxY, boxX, boxY + boxHeight, GxEPD_BLACK);  // 左侧线
-    epd.drawLine(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 右侧线
-    epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
     // 在方框内显示农历日期（只显示日）
     // 获取农历日期
 
@@ -320,12 +335,12 @@ void displayScreen() {
     
     // 计算文本宽度以实现左右居中对齐
     uint16_t textWidth = u8g2Fonts.getUTF8Width(dayStr);
-    uint16_t textX = boxX + (boxWidth - textWidth) / 2;
+    uint16_t textX = boxInfo.x + (boxInfo.width - textWidth) / 2;
     
     // 垂直顶对齐
     // 对于u8g2_font_logisoso92_tn字体，估计高度为92像素
     uint16_t textHeight = 92;
-    uint16_t textY = boxY + textHeight + 20;  // 顶部对齐
+    uint16_t textY = boxInfo.y + textHeight + 20;  // 顶部对齐
     
     // 设置光标位置并显示日期
     u8g2Fonts.setCursor(textX, textY);
@@ -333,8 +348,8 @@ void displayScreen() {
     // 在日期下方绘制一条横线，左右两侧距离外面方框10像素
     // 计算横线的位置
     uint16_t lineY = textY + 10;  // 在日期下方10像素处
-    uint16_t lineStartX = boxX + 10;  // 方框内左侧留10像素边距
-    uint16_t lineEndX = boxX + boxWidth - 10;  // 方框内右侧留10像素边距
+    uint16_t lineStartX = boxInfo.x + 10;  // 方框内左侧留10像素边距
+    uint16_t lineEndX = boxInfo.x + boxInfo.width - 10;  // 方框内右侧留10像素边距
     
     // 绘制横线
     // 绘制横线
@@ -345,11 +360,11 @@ void displayScreen() {
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
-    // 使用统一的文本换行处理函数，默认每行33个字符
+    // 使用统一的文本换行处理函数，默认每行80个字符
     String formattedContent = formatTextWithLineBreaks(poemInfo.content, 80);
     
     // 计算文字显示区域
-    uint16_t textAreaX = boxX + 20;  // 左边距20像素
+    uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
     uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
     uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
     uint16_t currentY = textAreaY;
@@ -357,7 +372,7 @@ void displayScreen() {
     // 按行显示格式化后的文本
     int lineStart = 0;
     int lineEnd;
-    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxY + boxHeight - 5) {
+    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
         // 提取当前行
         String line = formattedContent.substring(lineStart, lineEnd);
         
@@ -371,7 +386,7 @@ void displayScreen() {
     }
     
     // 显示最后一行（如果没有换行符）
-    if (lineStart < formattedContent.length() && currentY < boxY + boxHeight - 5) {
+    if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
         String lastLine = formattedContent.substring(lineStart);
         u8g2Fonts.setCursor(textAreaX, currentY);
         u8g2Fonts.print(lastLine);
@@ -416,20 +431,8 @@ void displayScreenWithWeibo() {
     // 显示天气信息 (右对齐)
     displayWeatherInfo();
     
-    // 在天干地支下方绘制一个最大的方框
-    // 定义方框的边距
-    const uint16_t BOX_MARGIN = 5;
-    // 计算方框的位置和尺寸
-    uint16_t boxX = BOX_MARGIN;
-    uint16_t boxY = 90;  // 在天干地支信息下方留一些空间
-    uint16_t boxWidth = epd.width() - 2 * BOX_MARGIN;
-    uint16_t boxHeight = epd.height() - boxY - BOX_MARGIN;
-    
-    // 绘制方框（使用4条线组成矩形框）
-    epd.drawLine(boxX, boxY, boxX + boxWidth, boxY, GxEPD_BLACK);  // 顶部线
-    epd.drawLine(boxX, boxY, boxX, boxY + boxHeight, GxEPD_BLACK);  // 左侧线
-    epd.drawLine(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 右侧线
-    epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
+    // 在天干地支下方绘制一个最大的方框并获取方框信息
+    BoxInfo boxInfo = drawMaxBoxBelowGanZhi();
     
     // 在方框内显示农历日期（只显示日）
     // 获取农历日期
@@ -444,12 +447,12 @@ void displayScreenWithWeibo() {
     
     // 计算文本宽度以实现左右居中对齐
     uint16_t textWidth = u8g2Fonts.getUTF8Width(dayStr);
-    uint16_t textX = boxX + (boxWidth - textWidth) / 2;
+    uint16_t textX = boxInfo.x + (boxInfo.width - textWidth) / 2;
     
     // 垂直顶对齐
     // 对于u8g2_font_logisoso92_tn字体，估计高度为92像素
     uint16_t textHeight = 92;
-    uint16_t textY = boxY + textHeight + 20;  // 顶部对齐
+    uint16_t textY = boxInfo.y + textHeight + 20;  // 顶部对齐
     
     // 设置光标位置并显示日期
     u8g2Fonts.setCursor(textX, textY);
@@ -458,8 +461,8 @@ void displayScreenWithWeibo() {
     // 在日期下方绘制一条横线，左右两侧距离外面方框10像素
     // 计算横线的位置
     uint16_t lineY = textY + 10;  // 在日期下方10像素处
-    uint16_t lineStartX = boxX + 10;  // 方框内左侧留10像素边距
-    uint16_t lineEndX = boxX + boxWidth - 10;  // 方框内右侧留10像素边距
+    uint16_t lineStartX = boxInfo.x + 10;  // 方框内左侧留10像素边距
+    uint16_t lineEndX = boxInfo.x + boxInfo.width - 10;  // 方框内右侧留10像素边距
     
     // 绘制横线
     epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
@@ -474,7 +477,7 @@ void displayScreenWithWeibo() {
     String formattedContent = formatTextWithLineBreaks(weiboInfo.content, 80);
     
     // 计算文字显示区域
-    uint16_t textAreaX = boxX + 20;  // 左边距20像素
+    uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
     uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
     uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
     uint16_t currentY = textAreaY;
@@ -482,7 +485,7 @@ void displayScreenWithWeibo() {
     // 按行显示格式化后的文本
     int lineStart = 0;
     int lineEnd;
-    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxY + boxHeight - 5) {
+    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
         // 提取当前行
         String line = formattedContent.substring(lineStart, lineEnd);
         
@@ -496,7 +499,7 @@ void displayScreenWithWeibo() {
     }
     
     // 显示最后一行（如果没有换行符）
-    if (lineStart < formattedContent.length() && currentY < boxY + boxHeight - 5) {
+    if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
         String lastLine = formattedContent.substring(lineStart);
         u8g2Fonts.setCursor(textAreaX, currentY);
         u8g2Fonts.print(lastLine);

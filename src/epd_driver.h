@@ -81,6 +81,17 @@ void displayScreenWithWeibo();
 void displayWeatherInfo();
 void displayDateSection();
 
+// 方框尺寸和位置结构体
+struct BoxInfo {
+  uint16_t x;
+  uint16_t y;
+  uint16_t width;
+  uint16_t height;
+};
+
+// 在天干地支下方绘制最大方框
+BoxInfo drawMaxBoxBelowGanZhi();
+
 // 统一的文本换行处理函数
 String formatTextWithLineBreaks(const String& text, int maxCharsPerLine);
 
