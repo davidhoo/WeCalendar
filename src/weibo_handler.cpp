@@ -23,7 +23,7 @@ bool fetchWeiboData(WeiboInfo& weiboInfo) {
   http.setTimeout(10000); // 10秒超时
   
   // 设置请求头
-  http.addHeader("Authorization", "Bearer app-B131fU3eakcRdG2UaWxA16SI");
+  http.addHeader("Authorization", "Bearer app-7mMmweTH9rHxHSY0ZIlYs0hq");
   http.addHeader("Content-Type", "application/json");
   
   // 请求体数据
