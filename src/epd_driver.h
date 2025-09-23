@@ -8,7 +8,6 @@
 #include "weather_handler.h"
 #include "poem_handler.h"
 #include "weibo_handler.h"
-#include "wifi_handler.h"
 #include "clock.h"
 
 // 墨水屏引脚定义
@@ -55,6 +54,10 @@ public:
   bool shouldUpdate();
   void forceUpdate();
   DisplayMode getCurrentMode() const { return currentMode; }
+  
+  // WiFi状态相关
+  void setWiFiConnected(bool connected);
+  bool isWiFiRequired() const;
 };
 
 // 全局EPD管理器实例

@@ -13,10 +13,25 @@ U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
 // 全局EPD管理器实例
 EPDManager epdManager;
-
 // EPDManager类实现
 EPDManager::EPDManager() : currentMode(DISPLAY_POEM), lastUpdateTime(0) {
   initDefaultData();
+}
+
+// WiFi状态管理
+static bool wifiConnected = false;
+
+void EPDManager::setWiFiConnected(bool connected) {
+  wifiConnected = connected;
+  if (connected) {
+    Serial.println("EPDManager: WiFi connected");
+  } else {
+    Serial.println("EPDManager: WiFi disconnected");
+  }
+}
+
+bool EPDManager::isWiFiRequired() const {
+  return true; // EPD需要WiFi来获取数据
 }
 
 void EPDManager::initDefaultData() {
@@ -56,7 +71,7 @@ bool EPDManager::fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* 
 }
 
 bool EPDManager::updateWeatherData() {
-  if (!isWiFiConnected()) {
+  if (!wifiConnected) {
     Serial.println("WiFi not connected, cannot update weather");
     return false;
   }
@@ -65,7 +80,7 @@ bool EPDManager::updateWeatherData() {
 }
 
 bool EPDManager::updateContentData() {
-  if (!isWiFiConnected()) {
+  if (!wifiConnected) {
     Serial.println("WiFi not connected, cannot update content");
     return false;
   }
@@ -97,34 +112,22 @@ bool EPDManager::initialize() {
   // 初始化墨水屏硬件
   initEPD();
   
-  // 连接WiFi
-  if (scanAndConnectToWiFi()) {
-    Serial.println("WiFi connected successfully");
-    
-    // 初始化NTP
-    initNTP();
-    
-    // 执行首次完整更新
-    performUpdate();
-    
-    lastUpdateTime = millis();
-    return true;
-  } else {
-    Serial.println("Failed to connect to WiFi, using default data");
-    
-    // 即使WiFi连接失败，也显示默认内容
-    updateDisplay();
-    toggleDisplayMode();
-    return false;
-  }
+  // 显示默认内容（不依赖WiFi）
+  updateDisplay();
+  toggleDisplayMode();
+  
+  Serial.println("EPD Manager initialized");
+  return true;
 }
-
 void EPDManager::performUpdate() {
   Serial.println("Starting EPD update...");
   
   // 检查WiFi连接
-  if (!isWiFiConnected()) {
-    Serial.println("WiFi not connected, skipping update");
+  if (!wifiConnected) {
+    Serial.println("WiFi not connected, skipping data update");
+    // 仍然更新显示（使用缓存数据）
+    updateDisplay();
+    toggleDisplayMode();
     return;
   }
   
