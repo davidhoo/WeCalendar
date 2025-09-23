@@ -71,6 +71,12 @@ void EPDManager::initDefaultData() {
   currentLunar.weekdayString = "周一";
 }
 
+void EPDManager::logError(EPDError errorCode, const String& message) {
+  lastError = EPDErrorInfo(errorCode, message);
+  Serial.printf("[EPD ERROR] Code: %d, Message: %s, Time: %lu\n",
+                (int)errorCode, message.c_str(), lastError.timestamp);
+}
+
 template<typename T>
 bool EPDManager::fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* dataType) {
   for (int retry = 0; retry < MAX_RETRY_COUNT; retry++) {
@@ -91,7 +97,7 @@ bool EPDManager::fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* 
 
 bool EPDManager::updateWeatherData() {
   if (!wifiConnected) {
-    Serial.println("WiFi not connected, cannot update weather");
+    logError(EPDError::WIFI_DISCONNECTED, "WiFi not connected, cannot update weather");
     return false;
   }
   
@@ -101,15 +107,17 @@ bool EPDManager::updateWeatherData() {
   // 只有成功获取到数据才更新原有数据
   if (fetchDataWithRetry(fetchWeatherData, newWeather, "weather")) {
     currentWeather = newWeather;
+    clearError();  // 清除之前的错误
     return true;
   }
   
+  logError(EPDError::DATA_FETCH_FAILED, "Failed to fetch weather data after retries");
   return false;
 }
 
 bool EPDManager::updateContentData() {
   if (!wifiConnected) {
-    Serial.println("WiFi not connected, cannot update content");
+    logError(EPDError::WIFI_DISCONNECTED, "WiFi not connected, cannot update content");
     return false;
   }
   
@@ -120,8 +128,10 @@ bool EPDManager::updateContentData() {
     // 只有成功获取到数据才更新原有数据
     if (fetchDataWithRetry(fetchPoemData, newPoem, "poem")) {
       currentPoem = newPoem;
+      clearError();  // 清除之前的错误
       return true;
     }
+    logError(EPDError::DATA_FETCH_FAILED, "Failed to fetch poem data after retries");
   } else {
     // 创建临时变量存储新数据
     WeiboInfo newWeibo;
@@ -129,8 +139,10 @@ bool EPDManager::updateContentData() {
     // 只有成功获取到数据才更新原有数据
     if (fetchDataWithRetry(fetchWeiboData, newWeibo, "weibo")) {
       currentWeibo = newWeibo;
+      clearError();  // 清除之前的错误
       return true;
     }
+    logError(EPDError::DATA_FETCH_FAILED, "Failed to fetch weibo data after retries");
   }
   
   return false;
@@ -170,6 +182,25 @@ bool EPDManager::updateLunarData() {
   currentLunar = newLunar;
   Serial.println("Lunar data updated successfully");
   return true;
+}
+
+void EPDManager::updateDisplayCache() {
+  if (!displayCache.isValid) {
+    displayCache.screenWidth = epd.width();
+    displayCache.screenHeight = epd.height();
+    
+    // 计算主方框信息（只需计算一次）
+    displayCache.mainBox.x = BOX_MARGIN;
+    displayCache.mainBox.y = 90;  // 在天干地支信息下方留一些空间
+    displayCache.mainBox.width = displayCache.screenWidth - 2 * BOX_MARGIN;
+    displayCache.mainBox.height = displayCache.screenHeight - displayCache.mainBox.y - BOX_MARGIN;
+    
+    // 计算分隔线Y坐标
+    displayCache.separatorLineY = displayCache.mainBox.y + 92 + 20 + 10;  // 字体高度 + 边距 + 线距
+    
+    displayCache.isValid = true;
+    Serial.println("Display cache updated");
+  }
 }
 
 void EPDManager::toggleDisplayMode() {
@@ -265,23 +296,27 @@ void initEPD() {
 // 显示天气信息
 void displayWeatherInfo() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
-  // 定义边距
-  const uint16_t MARGIN = 10;
   
-  // 准备第一行天气信息: 温度 湿度
-  String line1 = "温度" + weatherInfo.temperature + "℃ 湿度" + weatherInfo.humidity + "%";
+  // 使用字体管理器优化字体切换
+  epdManager.fontManager.setFont(u8g2_font_wqy12_t_gb2312);
+  epdManager.fontManager.setColors(GxEPD_BLACK, GxEPD_WHITE);
+  epdManager.fontManager.applyIfNeeded();
   
-  // 准备第二行天气信息: 天气现象 风向 风力
-  String line2 = weatherInfo.weather + " " + weatherInfo.winddirection + "风 " + weatherInfo.windpower + "级";
+  // 使用字符数组避免String对象创建
+  char line1[64];
+  char line2[64];
   
-  // 设置字体和颜色
-  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  // 格式化第一行天气信息: 温度 湿度
+  snprintf(line1, sizeof(line1), "温度%s℃ 湿度%s%%",
+           weatherInfo.temperature.c_str(), weatherInfo.humidity.c_str());
+  
+  // 格式化第二行天气信息: 天气现象 风向 风力
+  snprintf(line2, sizeof(line2), "%s %s风 %s级",
+           weatherInfo.weather.c_str(), weatherInfo.winddirection.c_str(), weatherInfo.windpower.c_str());
   
   // 计算文本宽度以实现右对齐
-  uint16_t line1Width = u8g2Fonts.getUTF8Width(line1.c_str());
-  uint16_t line2Width = u8g2Fonts.getUTF8Width(line2.c_str());
+  uint16_t line1Width = u8g2Fonts.getUTF8Width(line1);
+  uint16_t line2Width = u8g2Fonts.getUTF8Width(line2);
   
   // 计算右对齐的X坐标
   uint16_t line1X = epd.width() - line1Width - MARGIN;
@@ -306,13 +341,11 @@ void displayDateSection() {
   char dateStr[11];
   sprintf(dateStr, "%04d.%02d.%02d", dateTime.year, dateTime.month, dateTime.day);
   
-  // 定义边距
-  const uint16_t MARGIN = 10;
   
-  // 设置年月日的字体和颜色
-  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
-  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  // 使用字体管理器设置年月日的字体和颜色
+  epdManager.fontManager.setFont(u8g2_font_lubB14_tn);
+  epdManager.fontManager.setColors(GxEPD_BLACK, GxEPD_WHITE);
+  epdManager.fontManager.applyIfNeeded();
   
   // 显示日期 (左对齐，带边距)
   u8g2Fonts.setCursor(MARGIN, 30);
@@ -322,9 +355,9 @@ void displayDateSection() {
   epd.drawLine(MARGIN, 40, (epd.width() - MARGIN)/2, 40, GxEPD_BLACK);
   
   // 切换到中文字体显示农历和天干地支信息
-  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  epdManager.fontManager.setFont(u8g2_font_wqy12_t_gb2312);
+  epdManager.fontManager.setColors(GxEPD_BLACK, GxEPD_WHITE);
+  epdManager.fontManager.applyIfNeeded();
   
   // 使用 EPDManager 中存储的农历信息
   u8g2Fonts.setCursor(MARGIN, 60);
@@ -336,36 +369,25 @@ void displayDateSection() {
 }
 // 在天干地支下方绘制最大方框
 BoxInfo drawMaxBoxBelowGanZhi() {
-  // 定义方框的边距
-  const uint16_t BOX_MARGIN = 5;
-  // 计算方框的位置和尺寸
-  uint16_t boxX = BOX_MARGIN;
-  uint16_t boxY = 90;  // 在天干地支信息下方留一些空间
-  uint16_t boxWidth = epd.width() - 2 * BOX_MARGIN;
-  uint16_t boxHeight = epd.height() - boxY - BOX_MARGIN;
+  // 确保显示缓存已更新
+  epdManager.updateDisplayCache();
+  
+  const BoxInfo& boxInfo = epdManager.displayCache.mainBox;
   
   // 绘制方框（使用4条线组成矩形框）
-  epd.drawLine(boxX, boxY, boxX + boxWidth, boxY, GxEPD_BLACK);  // 顶部线
-  epd.drawLine(boxX, boxY, boxX, boxY + boxHeight, GxEPD_BLACK);  // 左侧线
-  epd.drawLine(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 右侧线
-  epd.drawLine(boxX, boxY + boxHeight, boxX + boxWidth, boxY + boxHeight, GxEPD_BLACK);  // 底部线
+  epd.drawLine(boxInfo.x, boxInfo.y, boxInfo.x + boxInfo.width, boxInfo.y, GxEPD_BLACK);  // 顶部线
+  epd.drawLine(boxInfo.x, boxInfo.y, boxInfo.x, boxInfo.y + boxInfo.height, GxEPD_BLACK);  // 左侧线
+  epd.drawLine(boxInfo.x + boxInfo.width, boxInfo.y, boxInfo.x + boxInfo.width, boxInfo.y + boxInfo.height, GxEPD_BLACK);  // 右侧线
+  epd.drawLine(boxInfo.x, boxInfo.y + boxInfo.height, boxInfo.x + boxInfo.width, boxInfo.y + boxInfo.height, GxEPD_BLACK);  // 底部线
   
-  // 返回方框信息
-  BoxInfo boxInfo;
-  boxInfo.x = boxX;
-  boxInfo.y = boxY;
-  boxInfo.width = boxWidth;
-  boxInfo.height = boxHeight;
   return boxInfo;
 }
-
 // 更新显示内容，根据currentMode决定显示诗词还是微博
 void updateDisplay() {
-  const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
-  // 使用 EPDManager 中存储的日期时间信息
+  // 确保显示缓存已更新
+  epdManager.updateDisplayCache();
+  
   const DateTimeInfo& dateTime = epdManager.getCurrentDateTime();
-  // 定义边距
-  const uint16_t MARGIN = 10;
   
   // 显示到屏幕
   epd.setFullWindow();
@@ -373,6 +395,8 @@ void updateDisplay() {
   do
   {
     epd.fillScreen(GxEPD_WHITE);
+    
+    // 设置默认字体颜色（减少重复设置）
     u8g2Fonts.setForegroundColor(GxEPD_BLACK);
     u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
     
@@ -386,34 +410,28 @@ void updateDisplay() {
     BoxInfo boxInfo = drawMaxBoxBelowGanZhi();
     
     // 在方框内显示农历日期（只显示日）
-    // 格式化日期字符串（只显示日，不带前导零）
     char dayStr[3];
     sprintf(dayStr, "%d", dateTime.day);
     
-    // 使用指定的字体
-    u8g2Fonts.setFont(u8g2_font_logisoso92_tn);
-    u8g2Fonts.setForegroundColor(GxEPD_RED);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+    // 使用字体管理器设置大号日期字体
+    epdManager.fontManager.setFont(u8g2_font_logisoso92_tn);
+    epdManager.fontManager.setColors(GxEPD_RED, GxEPD_WHITE);
+    epdManager.fontManager.applyIfNeeded();
     
-    // 计算文本宽度以实现左右居中对齐
+    // 使用缓存的计算结果
     uint16_t textWidth = u8g2Fonts.getUTF8Width(dayStr);
     uint16_t textX = boxInfo.x + (boxInfo.width - textWidth) / 2;
-    
-    // 垂直顶对齐
-    // 对于u8g2_font_logisoso92_tn字体，估计高度为92像素
-    uint16_t textHeight = 92;
-    uint16_t textY = boxInfo.y + textHeight + 20;  // 顶部对齐
+    uint16_t textY = boxInfo.y + 92 + 20;  // 字体高度 + 边距
     
     // 设置光标位置并显示日期
     u8g2Fonts.setCursor(textX, textY);
     u8g2Fonts.print(dayStr);
-    // 在日期下方绘制一条横线，左右两侧距离外面方框10像素
-    // 计算横线的位置
-    uint16_t lineY = textY + 10;  // 在日期下方10像素处
+    
+    // 使用缓存的分隔线Y坐标
+    uint16_t lineY = epdManager.displayCache.separatorLineY;
     uint16_t lineStartX = boxInfo.x + 10;  // 方框内左侧留10像素边距
     uint16_t lineEndX = boxInfo.x + boxInfo.width - 10;  // 方框内右侧留10像素边距
     
-    // 绘制横线
     // 绘制横线
     epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
     
@@ -426,121 +444,35 @@ void updateDisplay() {
   }
   while (epd.nextPage());
 }
+
 // 显示诗词信息
 void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY) {
   const PoemInfo& poemInfo = epdManager.getCurrentPoem();
   
-  // 使用指定的字体
-  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  // 创建页脚信息
+  char footer[128];
+  snprintf(footer, sizeof(footer), "%s - %s",
+           poemInfo.origin.c_str(), poemInfo.author.c_str());
   
-  // 使用统一的文本换行处理函数，默认每行80个字符
-  String formattedContent = formatTextWithLineBreaks(poemInfo.content, 80);
-  
-  // 计算文字显示区域
-  uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
-  uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
-  uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-  uint16_t currentY = textAreaY;
-  
-  // 按行显示格式化后的文本
-  int lineStart = 0;
-  int lineEnd;
-  while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
-      // 提取当前行
-      String line = formattedContent.substring(lineStart, lineEnd);
-      
-      // 显示当前行文本
-      u8g2Fonts.setCursor(textAreaX, currentY);
-      u8g2Fonts.print(line);
-      
-      // 更新位置
-      lineStart = lineEnd + 1;
-      currentY += lineHeight + 5;  // 增加5像素行距
-  }
-  
-  // 显示最后一行（如果没有换行符）
-  if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
-      String lastLine = formattedContent.substring(lineStart);
-      u8g2Fonts.setCursor(textAreaX, currentY);
-      u8g2Fonts.print(lastLine);
-      currentY += lineHeight + 5;
-  }
-  
-  // 显示诗词出处和作者（右对齐）
-  String originAuthor = poemInfo.origin + " - " + poemInfo.author;
-  uint16_t originAuthorWidth = u8g2Fonts.getUTF8Width(originAuthor.c_str());
-  uint16_t originAuthorX = epd.width() - originAuthorWidth - 10;  // 右边距10像素
-  
-  // 在内容下方显示出处和作者
-  u8g2Fonts.setCursor(originAuthorX, currentY + 5);
-  u8g2Fonts.print(originAuthor);
-  
-  // 恢复默认字体
-  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+  // 使用通用文本显示函数
+  displayTextContent(poemInfo.content, boxInfo, lineY, String(footer));
 }
 
 // 显示微博热门内容
 void displayWeiboInfo(const BoxInfo& boxInfo, uint16_t lineY) {
   const WeiboInfo& weiboInfo = epdManager.getCurrentWeibo();
   
-  // 使用指定的字体
-  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-  
-  // 使用统一的文本换行处理函数，默认每行80个字符
-  String formattedContent = formatTextWithLineBreaks(weiboInfo.content, 80);
-  
-  // 计算文字显示区域
-  uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
-  uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
-  uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-  uint16_t currentY = textAreaY;
-  
-  // 按行显示格式化后的文本
-  int lineStart = 0;
-  int lineEnd;
-  while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
-      // 提取当前行
-      String line = formattedContent.substring(lineStart, lineEnd);
-      
-      // 显示当前行文本
-      u8g2Fonts.setCursor(textAreaX, currentY);
-      u8g2Fonts.print(line);
-      
-      // 更新位置
-      lineStart = lineEnd + 1;
-      currentY += lineHeight + 5;  // 增加5像素行距
-  }
-  
-  // 显示最后一行（如果没有换行符）
-  if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
-      String lastLine = formattedContent.substring(lineStart);
-      u8g2Fonts.setCursor(textAreaX, currentY);
-      u8g2Fonts.print(lastLine);
-      currentY += lineHeight + 5;
-  }
-  
-  // 显示微博标识（右对齐）
-  String weiboLabel = "微博热门";
-  uint16_t weiboLabelWidth = u8g2Fonts.getUTF8Width(weiboLabel.c_str());
-  uint16_t weiboLabelX = epd.width() - weiboLabelWidth - 10;  // 右边距10像素
-  
-  // 在内容下方显示微博标识
-  u8g2Fonts.setCursor(weiboLabelX, currentY + 5);
-  u8g2Fonts.print(weiboLabel);
-  
-  // 恢复默认字体
-  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+  // 使用通用文本显示函数
+  displayTextContent(weiboInfo.content, boxInfo, lineY, "微博热门");
 }
 
 
 // 统一的文本换行处理函数
 // 计算字符宽度：数字和英文占半个位置，其他占一个位置
 String formatTextWithLineBreaks(const String& text, int maxCharsPerLine) {
-  String result = "";
+  String result;
+  result.reserve(text.length() + text.length() / maxCharsPerLine); // 预分配内存
+  
   float currentLineLength = 0.0;
   int lineStart = 0;
   
@@ -549,7 +481,8 @@ String formatTextWithLineBreaks(const String& text, int maxCharsPerLine) {
     
     // 处理换行符
     if (c == '\n') {
-      result += text.substring(lineStart, i) + "\n";
+      result += text.substring(lineStart, i);
+      result += '\n';
       lineStart = i + 1;
       currentLineLength = 0.0;
       continue;
@@ -565,7 +498,8 @@ String formatTextWithLineBreaks(const String& text, int maxCharsPerLine) {
     if (currentLineLength + charWidth > maxCharsPerLine) {
       // 如果当前行不为空，先换行
       if (lineStart < i) {
-        result += text.substring(lineStart, i) + "\n";
+        result += text.substring(lineStart, i);
+        result += '\n';
         lineStart = i;
         currentLineLength = 0.0;
       }
@@ -580,4 +514,58 @@ String formatTextWithLineBreaks(const String& text, int maxCharsPerLine) {
   }
   
   return result;
+}
+
+// 通用文本显示函数
+void displayTextContent(const String& content, const BoxInfo& boxInfo, uint16_t startY, const String& footer) {
+  // 使用字体管理器设置字体
+  epdManager.fontManager.setFont(u8g2_font_wqy12_t_gb2312);
+  epdManager.fontManager.setColors(GxEPD_BLACK, GxEPD_WHITE);
+  epdManager.fontManager.applyIfNeeded();
+  
+  // 使用统一的文本换行处理函数
+  String formattedContent = formatTextWithLineBreaks(content, MAX_CHARS_PER_LINE);
+  
+  // 计算文字显示区域
+  uint16_t textAreaX = boxInfo.x + TEXT_AREA_MARGIN;
+  uint16_t textAreaY = startY + TEXT_AREA_MARGIN;
+  uint16_t currentY = textAreaY;
+  
+  // 按行显示格式化后的文本
+  int lineStart = 0;
+  int lineEnd;
+  while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 &&
+         currentY < boxInfo.y + boxInfo.height - 5) {
+    // 提取当前行
+    String line = formattedContent.substring(lineStart, lineEnd);
+    
+    // 显示当前行文本
+    u8g2Fonts.setCursor(textAreaX, currentY);
+    u8g2Fonts.print(line);
+    
+    // 更新位置
+    lineStart = lineEnd + 1;
+    currentY += LINE_HEIGHT + LINE_SPACING;
+  }
+  
+  // 显示最后一行（如果没有换行符）
+  if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
+    String lastLine = formattedContent.substring(lineStart);
+    u8g2Fonts.setCursor(textAreaX, currentY);
+    u8g2Fonts.print(lastLine);
+    currentY += LINE_HEIGHT + LINE_SPACING;
+  }
+  
+  // 显示页脚（右对齐）
+  if (footer.length() > 0) {
+    uint16_t footerWidth = u8g2Fonts.getUTF8Width(footer.c_str());
+    uint16_t footerX = epd.width() - footerWidth - MARGIN;
+    
+    u8g2Fonts.setCursor(footerX, currentY + 5);
+    u8g2Fonts.print(footer);
+  }
+  
+  // 恢复默认字体
+  epdManager.fontManager.setFont(u8g2_font_lubB14_tn);
+  epdManager.fontManager.applyIfNeeded();
 }
