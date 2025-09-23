@@ -9,6 +9,7 @@
 #include "poem_handler.h"
 #include "weibo_handler.h"
 #include "clock.h"
+#include "lunar.h"
 
 // 墨水屏引脚定义
 #define EPD_CS     5
@@ -35,11 +36,15 @@ private:
   WeatherInfo currentWeather;
   PoemInfo currentPoem;
   WeiboInfo currentWeibo;
+  DateTimeInfo currentDateTime;
+  LunarInfo currentLunar;
   
   // 私有方法
   void initDefaultData();
   bool updateWeatherData();
   bool updateContentData();
+  bool updateDateTimeData();
+  bool updateLunarData();
   void toggleDisplayMode();
   template<typename T>
   bool fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* dataType);
@@ -58,6 +63,8 @@ public:
   const WeatherInfo& getCurrentWeather() const { return currentWeather; }
   const PoemInfo& getCurrentPoem() const { return currentPoem; }
   const WeiboInfo& getCurrentWeibo() const { return currentWeibo; }
+  const DateTimeInfo& getCurrentDateTime() const { return currentDateTime; }
+  const LunarInfo& getCurrentLunar() const { return currentLunar; }
   
   // WiFi状态相关
   void setWiFiConnected(bool connected);

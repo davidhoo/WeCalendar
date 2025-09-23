@@ -50,6 +50,25 @@ void EPDManager::initDefaultData() {
   
   // 默认微博信息
   currentWeibo.content = "未能获取到微博热门内容";
+  
+  // 默认日期时间信息
+  currentDateTime.year = 2024;
+  currentDateTime.month = 1;
+  currentDateTime.day = 1;
+  currentDateTime.hours = 0;
+  currentDateTime.minutes = 0;
+  currentDateTime.seconds = 0;
+  currentDateTime.days = 0;
+  currentDateTime.weekday = 1;
+  
+  // 默认农历信息
+  currentLunar.date.year = 2023;
+  currentLunar.date.month = 12;
+  currentLunar.date.day = 1;
+  currentLunar.date.isLeap = false;
+  currentLunar.lunarDateString = "农历腊月初一";
+  currentLunar.ganzhiDateString = "癸卯年";
+  currentLunar.weekdayString = "周一";
 }
 
 template<typename T>
@@ -76,7 +95,16 @@ bool EPDManager::updateWeatherData() {
     return false;
   }
   
-  return fetchDataWithRetry(fetchWeatherData, currentWeather, "weather");
+  // 创建临时变量存储新数据
+  WeatherInfo newWeather;
+  
+  // 只有成功获取到数据才更新原有数据
+  if (fetchDataWithRetry(fetchWeatherData, newWeather, "weather")) {
+    currentWeather = newWeather;
+    return true;
+  }
+  
+  return false;
 }
 
 bool EPDManager::updateContentData() {
@@ -86,12 +114,63 @@ bool EPDManager::updateContentData() {
   }
   
   if (currentMode == DISPLAY_POEM) {
-    return fetchDataWithRetry(fetchPoemData, currentPoem, "poem");
+    // 创建临时变量存储新数据
+    PoemInfo newPoem;
+    
+    // 只有成功获取到数据才更新原有数据
+    if (fetchDataWithRetry(fetchPoemData, newPoem, "poem")) {
+      currentPoem = newPoem;
+      return true;
+    }
   } else {
-    return fetchDataWithRetry(fetchWeiboData, currentWeibo, "weibo");
+    // 创建临时变量存储新数据
+    WeiboInfo newWeibo;
+    
+    // 只有成功获取到数据才更新原有数据
+    if (fetchDataWithRetry(fetchWeiboData, newWeibo, "weibo")) {
+      currentWeibo = newWeibo;
+      return true;
+    }
   }
+  
+  return false;
 }
 
+bool EPDManager::updateDateTimeData() {
+  // 日期时间数据不需要网络连接，直接从系统获取
+  DateTimeInfo newDateTime;
+  ::getCurrentDateTime(newDateTime);
+  
+  // 只有成功获取到有效数据才更新
+  if (newDateTime.year > 2000) {  // 简单验证数据有效性
+    currentDateTime = newDateTime;
+    Serial.println("DateTime data updated successfully");
+    return true;
+  }
+  
+  Serial.println("Failed to get valid DateTime data");
+  return false;
+}
+
+bool EPDManager::updateLunarData() {
+  // 农历数据基于日期时间数据，不需要网络连接
+  if (currentDateTime.year < 2000) {
+    Serial.println("Cannot update lunar data: invalid DateTime data");
+    return false;
+  }
+  
+  LunarInfo newLunar;
+  newLunar.date = solarToLunar(currentDateTime.year, currentDateTime.month, currentDateTime.day);
+  newLunar.lunarDateString = getChineseWeekday(currentDateTime.weekday) + " 农历 " +
+                             getLunarDateString(currentDateTime.year, currentDateTime.month, currentDateTime.day);
+  newLunar.ganzhiDateString = getGanZhiDateString(currentDateTime.year, currentDateTime.month, currentDateTime.day);
+  newLunar.weekdayString = getChineseWeekday(currentDateTime.weekday);
+  
+  // 更新农历数据
+  currentLunar = newLunar;
+  Serial.println("Lunar data updated successfully");
+  return true;
+}
 
 void EPDManager::toggleDisplayMode() {
   currentMode = (currentMode == DISPLAY_POEM) ? DISPLAY_WEIBO : DISPLAY_POEM;
@@ -127,12 +206,22 @@ void EPDManager::performUpdate() {
   // 1. 更新时间
   setTimeFromNTP();
   
-  // 2. 更新天气数据
+  // 2. 更新日期时间数据
+  if (!updateDateTimeData()) {
+    Serial.println("Using previous/default DateTime data");
+  }
+  
+  // 3. 更新农历数据
+  if (!updateLunarData()) {
+    Serial.println("Using previous/default Lunar data");
+  }
+  
+  // 4. 更新天气数据
   if (!updateWeatherData()) {
     Serial.println("Using previous/default weather data");
   }
   
-  // 3. 更新内容数据
+  // 5. 更新内容数据
   if (!updateContentData()) {
     Serial.println("Using previous/default content data");
   }
@@ -217,9 +306,9 @@ void displayWeatherInfo() {
 // 显示日期信息区域（年月日、横线、农历、天干地支）
 // 显示日期信息区域（年月日、横线、农历、天干地支）
 void displayDateSection() {
-  // 获取当前日期和时间信息
-  DateTimeInfo dateTime;
-  getCurrentDateTime(dateTime);
+  // 使用 EPDManager 中存储的日期时间信息
+  const DateTimeInfo& dateTime = epdManager.getCurrentDateTime();
+  const LunarInfo& lunarInfo = epdManager.getCurrentLunar();
   
   // 格式化日期字符串 (yyyy.mm.dd)
   char dateStr[11];
@@ -245,21 +334,14 @@ void displayDateSection() {
   u8g2Fonts.setForegroundColor(GxEPD_BLACK);
   u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
   
-  // 获取农历日期字符串
-  String lunarDateString = getChineseWeekday(dateTime.weekday) + " 农历 " + getLunarDateString(dateTime.year, dateTime.month, dateTime.day);
-  
-  // 左对齐显示农历信息
+  // 使用 EPDManager 中存储的农历信息
   u8g2Fonts.setCursor(MARGIN, 60);
-  u8g2Fonts.print(lunarDateString);
+  u8g2Fonts.print(lunarInfo.lunarDateString);
   
-  // 获取天干地支日期字符串
-  String ganzhiDate = getGanZhiDateString(dateTime.year, dateTime.month, dateTime.day);
-  
-  // 在农历信息下方显示天干地支信息
+  // 使用 EPDManager 中存储的天干地支信息
   u8g2Fonts.setCursor(MARGIN, 80);
-  u8g2Fonts.print(ganzhiDate);
+  u8g2Fonts.print(lunarInfo.ganzhiDateString);
 }
-
 // 在天干地支下方绘制最大方框
 BoxInfo drawMaxBoxBelowGanZhi() {
   // 定义方框的边距
@@ -288,9 +370,8 @@ BoxInfo drawMaxBoxBelowGanZhi() {
 // 更新显示内容，根据currentMode决定显示诗词还是微博
 void updateDisplay() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
-  // 获取当前日期和时间信息
-  DateTimeInfo dateTime;
-  getCurrentDateTime(dateTime);
+  // 使用 EPDManager 中存储的日期时间信息
+  const DateTimeInfo& dateTime = epdManager.getCurrentDateTime();
   // 定义边距
   const uint16_t MARGIN = 10;
   
@@ -313,8 +394,6 @@ void updateDisplay() {
     BoxInfo boxInfo = drawMaxBoxBelowGanZhi();
     
     // 在方框内显示农历日期（只显示日）
-    // 获取农历日期
-
     // 格式化日期字符串（只显示日，不带前导零）
     char dayStr[3];
     sprintf(dayStr, "%d", dateTime.day);

@@ -12,6 +12,14 @@ struct LunarDate {
   bool isLeap;  // 是否为闰月
 };
 
+// 农历信息结构体（包含更多详细信息）
+struct LunarInfo {
+  LunarDate date;           // 农历日期
+  String lunarDateString;   // 农历日期字符串
+  String ganzhiDateString;  // 天干地支日期字符串
+  String weekdayString;     // 星期字符串
+};
+
 // 函数声明
 LunarDate solarToLunar(int solarYear, int solarMonth, int solarDay);
 String getLunarDateString(int solarYear, int solarMonth, int solarDay);

@@ -57,15 +57,15 @@ const int TIANGAN_BASE_YEAR = 4;  // 公元4年为甲年
 const int DIZHI_BASE_YEAR = 4;    // 公元4年为子年
 
 // 提取农历信息的辅助函数
-struct LunarInfo {
+struct LunarInternalInfo {
     int newYearDay;
     int newYearMonth;
     int leapMonth;
     int data;
 };
 
-static LunarInfo extractLunarInfo(int year) {
-    LunarInfo info;
+static LunarInternalInfo extractLunarInfo(int year) {
+    LunarInternalInfo info;
     info.data = LUNAR_CALENDAR_DATA[year - LUNAR_DATA_BASE_YEAR];
     info.newYearDay = info.data & 0x0000001F;
     info.newYearMonth = (info.data >> 5) & 0x00000003;
@@ -95,14 +95,14 @@ void getLunarMonthDays(int year, int month, int *result)
         return;
     }
 
-    LunarInfo lunarInfo = extractLunarInfo(year);
+    LunarInternalInfo lunarInfo = extractLunarInfo(year);
     int currentMonthDays = getMonthDays(year, month);
     
     if (lunarInfo.newYearMonth > month)
     {
         // 还未到春节，需要根据前一年的日历数据计算（情况仅为一种：当前为一月份，而春节为二月份）
         int daysCount = lunarInfo.newYearDay - 1 + getMonthDays(year, 1);
-        LunarInfo lastLunarInfo = extractLunarInfo(year - 1);
+        LunarInternalInfo lastLunarInfo = extractLunarInfo(year - 1);
         int isLargeMonthLast12 = (lastLunarInfo.data >> (7 + (lastLunarInfo.leapMonth > 0 ? 0 : 1))) & 0x1;
         int isLargeMonthLast11 = (lastLunarInfo.data >> (8 + (lastLunarInfo.leapMonth > 0 ? 0 : 1))) & 0x1;
         int begin = 29 + isLargeMonthLast12 + 29 + isLargeMonthLast11 - daysCount + 1;
@@ -121,7 +121,7 @@ void getLunarMonthDays(int year, int month, int *result)
     else if (lunarInfo.newYearMonth == month)
     {
         // 当月春节
-        LunarInfo lastLunarInfo = extractLunarInfo(year - 1);
+        LunarInternalInfo lastLunarInfo = extractLunarInfo(year - 1);
         int isLastLargeMonth = (lastLunarInfo.data >> (7 + (lastLunarInfo.leapMonth > 0 ? 0 : 1))) & 0x1;
         int lastLunarDayInMonth = 29 + isLastLargeMonth;
         // 新年的农历
