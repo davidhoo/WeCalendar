@@ -11,6 +11,154 @@ GxEPD2_3C<GxEPD2_420c_Z96, GxEPD2_420c_Z96::HEIGHT> epd(GxEPD2_420c_Z96(EPD_CS, 
 // 创建U8G2字体对象
 U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
+// 全局EPD管理器实例
+EPDManager epdManager;
+
+// EPDManager类实现
+EPDManager::EPDManager() : currentMode(DISPLAY_POEM), lastUpdateTime(0) {
+  initDefaultData();
+}
+
+void EPDManager::initDefaultData() {
+  // 默认天气信息
+  currentWeather.weather = "未知";
+  currentWeather.temperature = "--";
+  currentWeather.winddirection = "未知";
+  currentWeather.windpower = "--";
+  currentWeather.humidity = "--";
+  
+  // 默认诗词信息
+  currentPoem.content = "未能获取到诗词数据";
+  currentPoem.origin = "未知";
+  currentPoem.author = "未知";
+  currentPoem.category = "未知";
+  
+  // 默认微博信息
+  currentWeibo.content = "未能获取到微博热门内容";
+}
+
+template<typename T>
+bool EPDManager::fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* dataType) {
+  for (int retry = 0; retry < MAX_RETRY_COUNT; retry++) {
+    if (fetchFunc(data)) {
+      Serial.printf("%s data fetched successfully\n", dataType);
+      return true;
+    }
+    
+    Serial.printf("Failed to fetch %s data, retry %d/%d\n", dataType, retry + 1, MAX_RETRY_COUNT);
+    if (retry < MAX_RETRY_COUNT - 1) {
+      delay(RETRY_DELAY);
+    }
+  }
+  
+  Serial.printf("Failed to fetch %s data after %d retries\n", dataType, MAX_RETRY_COUNT);
+  return false;
+}
+
+bool EPDManager::updateWeatherData() {
+  if (!isWiFiConnected()) {
+    Serial.println("WiFi not connected, cannot update weather");
+    return false;
+  }
+  
+  return fetchDataWithRetry(fetchWeatherData, currentWeather, "weather");
+}
+
+bool EPDManager::updateContentData() {
+  if (!isWiFiConnected()) {
+    Serial.println("WiFi not connected, cannot update content");
+    return false;
+  }
+  
+  if (currentMode == DISPLAY_POEM) {
+    return fetchDataWithRetry(fetchPoemData, currentPoem, "poem");
+  } else {
+    return fetchDataWithRetry(fetchWeiboData, currentWeibo, "weibo");
+  }
+}
+
+void EPDManager::updateDisplay() {
+  if (currentMode == DISPLAY_POEM) {
+    displayScreen(currentWeather, currentPoem);
+  } else {
+    displayScreenWithWeibo(currentWeather, currentWeibo);
+  }
+}
+
+void EPDManager::toggleDisplayMode() {
+  currentMode = (currentMode == DISPLAY_POEM) ? DISPLAY_WEIBO : DISPLAY_POEM;
+  Serial.printf("Display mode switched to: %s\n",
+                currentMode == DISPLAY_POEM ? "poem" : "weibo");
+}
+
+bool EPDManager::initialize() {
+  Serial.println("Initializing EPD Manager...");
+  
+  // 初始化墨水屏硬件
+  initEPD();
+  
+  // 连接WiFi
+  if (scanAndConnectToWiFi()) {
+    Serial.println("WiFi connected successfully");
+    
+    // 初始化NTP
+    initNTP();
+    
+    // 执行首次完整更新
+    performUpdate();
+    
+    lastUpdateTime = millis();
+    return true;
+  } else {
+    Serial.println("Failed to connect to WiFi, using default data");
+    
+    // 即使WiFi连接失败，也显示默认内容
+    updateDisplay();
+    toggleDisplayMode();
+    return false;
+  }
+}
+
+void EPDManager::performUpdate() {
+  Serial.println("Starting EPD update...");
+  
+  // 检查WiFi连接
+  if (!isWiFiConnected()) {
+    Serial.println("WiFi not connected, skipping update");
+    return;
+  }
+  
+  // 1. 更新时间
+  setTimeFromNTP();
+  
+  // 2. 更新天气数据
+  if (!updateWeatherData()) {
+    Serial.println("Using previous/default weather data");
+  }
+  
+  // 3. 更新内容数据
+  if (!updateContentData()) {
+    Serial.println("Using previous/default content data");
+  }
+  
+  // 4. 更新显示
+  updateDisplay();
+  
+  // 5. 切换显示模式
+  toggleDisplayMode();
+  
+  Serial.println("EPD update completed");
+}
+
+bool EPDManager::shouldUpdate() {
+  return (millis() - lastUpdateTime >= UPDATE_INTERVAL);
+}
+
+void EPDManager::forceUpdate() {
+  performUpdate();
+  lastUpdateTime = millis();
+}
+
 // 初始化墨水屏
 void initEPD() {
   Serial.println("Initializing EPD...");

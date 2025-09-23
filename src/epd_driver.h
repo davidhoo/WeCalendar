@@ -8,6 +8,8 @@
 #include "weather_handler.h"
 #include "poem_handler.h"
 #include "weibo_handler.h"
+#include "wifi_handler.h"
+#include "clock.h"
 
 // 墨水屏引脚定义
 #define EPD_CS     5
@@ -15,12 +17,56 @@
 #define EPD_RST    17
 #define EPD_BUSY   4
 
+// 配置常量
+#define UPDATE_INTERVAL (10 * 60 * 1000)  // 10分钟更新间隔
+#define RETRY_DELAY 5000                   // 重试延迟5秒
+#define MAX_RETRY_COUNT 3                  // 最大重试次数
+
+// 显示模式枚举
+enum DisplayMode {
+  DISPLAY_POEM = 0,
+  DISPLAY_WEIBO = 1
+};
+
+// EPD管理器类
+class EPDManager {
+private:
+  DisplayMode currentMode;
+  unsigned long lastUpdateTime;
+  WeatherInfo currentWeather;
+  PoemInfo currentPoem;
+  WeiboInfo currentWeibo;
+  
+  // 私有方法
+  void initDefaultData();
+  bool updateWeatherData();
+  bool updateContentData();
+  void updateDisplay();
+  void toggleDisplayMode();
+  template<typename T>
+  bool fetchDataWithRetry(bool (*fetchFunc)(T&), T& data, const char* dataType);
+  
+public:
+  EPDManager();
+  
+  // 公共接口
+  bool initialize();
+  void performUpdate();
+  bool shouldUpdate();
+  void forceUpdate();
+  DisplayMode getCurrentMode() const { return currentMode; }
+};
+
+// 全局EPD管理器实例
+extern EPDManager epdManager;
+
 // 创建GxEPD2驱动对象 (400x300)
 extern GxEPD2_3C<GxEPD2_420c_Z96, GxEPD2_420c_Z96::HEIGHT> epd;
 
 // U8G2字体对象
 extern U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
-// 函数声明
+
+// 低级函数声明（保持向后兼容）
 void initEPD();
 void displayScreen(const WeatherInfo& weatherInfo, const PoemInfo& poemInfo);
 void displayScreenWithWeibo(const WeatherInfo& weatherInfo, const WeiboInfo& weiboInfo);
