@@ -17,14 +17,17 @@ LunarDate solarToLunar(int solarYear, int solarMonth, int solarDay);
 String getLunarDateString(int solarYear, int solarMonth, int solarDay);
 String getGanZhiDateString(int solarYear, int solarMonth, int solarDay);
 
-// 天干文本数组
+// 天干文本数组 - 统一使用，从甲开始
 extern const char* TIANGAN_TEXT[10];
 
-// 地支文本数组
+// 地支文本数组 - 统一使用，从子开始
 extern const char* DIZHI_TEXT[12];
 
-// 生肖文本数组
+// 生肖文本数组 - 对应地支顺序
 extern const char* SHENGXIAO_TEXT[12];
+
+// 农历月份对应的地支索引偏移
+extern const int LUNAR_MONTH_DIZHI_OFFSET;
 
 // 根据当前公历月份计算每日的农历
 void getLunarMonthDays(int year, int month, int* result);
