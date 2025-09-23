@@ -74,13 +74,6 @@ extern GxEPD2_3C<GxEPD2_420c_Z96, GxEPD2_420c_Z96::HEIGHT> epd;
 // U8G2字体对象
 extern U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 
-// 低级函数声明（保持向后兼容）
-void initEPD();
-void displayScreen();
-void displayScreenWithWeibo();
-void displayWeatherInfo();
-void displayDateSection();
-
 // 方框尺寸和位置结构体
 struct BoxInfo {
   uint16_t x;
@@ -88,6 +81,14 @@ struct BoxInfo {
   uint16_t width;
   uint16_t height;
 };
+
+// 低级函数声明（保持向后兼容）
+void initEPD();
+void displayScreen();
+void displayScreenWithWeibo();
+void displayWeatherInfo();
+void displayDateSection();
+void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY);
 
 // 在天干地支下方绘制最大方框
 BoxInfo drawMaxBoxBelowGanZhi();

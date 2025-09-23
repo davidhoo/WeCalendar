@@ -293,13 +293,12 @@ BoxInfo drawMaxBoxBelowGanZhi() {
 }
 
 // 显示整个屏幕内容
+// 显示整个屏幕内容
 void displayScreen() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
-  const PoemInfo& poemInfo = epdManager.getCurrentPoem();
   // 获取当前日期和时间信息
   DateTimeInfo dateTime;
   getCurrentDateTime(dateTime);
-  
   // 定义边距
   const uint16_t MARGIN = 10;
   
@@ -355,56 +354,66 @@ void displayScreen() {
     // 绘制横线
     epd.drawLine(lineStartX, lineY, lineEndX, lineY, GxEPD_BLACK);
     // 在横线下方显示诗词信息
-    // 使用指定的字体
-    u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
-    u8g2Fonts.setForegroundColor(GxEPD_BLACK);
-    u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
-    
-    // 使用统一的文本换行处理函数，默认每行80个字符
-    String formattedContent = formatTextWithLineBreaks(poemInfo.content, 80);
-    
-    // 计算文字显示区域
-    uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
-    uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
-    uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
-    uint16_t currentY = textAreaY;
-    
-    // 按行显示格式化后的文本
-    int lineStart = 0;
-    int lineEnd;
-    while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
-        // 提取当前行
-        String line = formattedContent.substring(lineStart, lineEnd);
-        
-        // 显示当前行文本
-        u8g2Fonts.setCursor(textAreaX, currentY);
-        u8g2Fonts.print(line);
-        
-        // 更新位置
-        lineStart = lineEnd + 1;
-        currentY += lineHeight + 5;  // 增加5像素行距
-    }
-    
-    // 显示最后一行（如果没有换行符）
-    if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
-        String lastLine = formattedContent.substring(lineStart);
-        u8g2Fonts.setCursor(textAreaX, currentY);
-        u8g2Fonts.print(lastLine);
-        currentY += lineHeight + 5;
-    }
-    // 显示诗词出处和作者（右对齐）
-    String originAuthor = poemInfo.origin + " - " + poemInfo.author;
-    uint16_t originAuthorWidth = u8g2Fonts.getUTF8Width(originAuthor.c_str());
-    uint16_t originAuthorX = epd.width() - originAuthorWidth - 10;  // 右边距10像素
-    
-    // 在内容下方显示出处和作者
-    u8g2Fonts.setCursor(originAuthorX, currentY + 5);
-    u8g2Fonts.print(originAuthor);
-   // 恢复默认字体
-   u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+    displayPoemInfo(boxInfo, lineY);
   }
   while (epd.nextPage());
 }
+
+// 显示诗词信息
+void displayPoemInfo(const BoxInfo& boxInfo, uint16_t lineY) {
+  const PoemInfo& poemInfo = epdManager.getCurrentPoem();
+  
+  // 使用指定的字体
+  u8g2Fonts.setFont(u8g2_font_wqy12_t_gb2312);
+  u8g2Fonts.setForegroundColor(GxEPD_BLACK);
+  u8g2Fonts.setBackgroundColor(GxEPD_WHITE);
+  
+  // 使用统一的文本换行处理函数，默认每行80个字符
+  String formattedContent = formatTextWithLineBreaks(poemInfo.content, 80);
+  
+  // 计算文字显示区域
+  uint16_t textAreaX = boxInfo.x + 20;  // 左边距20像素
+  uint16_t textAreaY = lineY + 20;  // 在横线下方20像素处开始显示
+  uint16_t lineHeight = 12;  // 对于u8g2_font_wqy12_t_gb2312字体，行高约为12像素
+  uint16_t currentY = textAreaY;
+  
+  // 按行显示格式化后的文本
+  int lineStart = 0;
+  int lineEnd;
+  while ((lineEnd = formattedContent.indexOf('\n', lineStart)) != -1 && currentY < boxInfo.y + boxInfo.height - 5) {
+      // 提取当前行
+      String line = formattedContent.substring(lineStart, lineEnd);
+      
+      // 显示当前行文本
+      u8g2Fonts.setCursor(textAreaX, currentY);
+      u8g2Fonts.print(line);
+      
+      // 更新位置
+      lineStart = lineEnd + 1;
+      currentY += lineHeight + 5;  // 增加5像素行距
+  }
+  
+  // 显示最后一行（如果没有换行符）
+  if (lineStart < formattedContent.length() && currentY < boxInfo.y + boxInfo.height - 5) {
+      String lastLine = formattedContent.substring(lineStart);
+      u8g2Fonts.setCursor(textAreaX, currentY);
+      u8g2Fonts.print(lastLine);
+      currentY += lineHeight + 5;
+  }
+  
+  // 显示诗词出处和作者（右对齐）
+  String originAuthor = poemInfo.origin + " - " + poemInfo.author;
+  uint16_t originAuthorWidth = u8g2Fonts.getUTF8Width(originAuthor.c_str());
+  uint16_t originAuthorX = epd.width() - originAuthorWidth - 10;  // 右边距10像素
+  
+  // 在内容下方显示出处和作者
+  u8g2Fonts.setCursor(originAuthorX, currentY + 5);
+  u8g2Fonts.print(originAuthor);
+  
+  // 恢复默认字体
+  u8g2Fonts.setFont(u8g2_font_lubB14_tn);
+}
+
 // 显示整个屏幕内容（微博版本）
 void displayScreenWithWeibo() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
