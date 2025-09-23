@@ -245,6 +245,7 @@ void EPDManager::forceUpdate() {
 }
 
 // 初始化墨水屏
+// 初始化墨水屏
 void initEPD() {
   Serial.println("Initializing EPD...");
   
@@ -259,17 +260,8 @@ void initEPD() {
   u8g2Fonts.begin(epd);
   u8g2Fonts.setFont(u8g2_font_lubB14_tn);
   
-  // 清屏
-  epd.setFullWindow();
-  epd.firstPage();
-  {
-    epd.fillScreen(GxEPD_WHITE);
-  }
-  while (epd.nextPage());
-  
   Serial.println("EPD initialized!");
 }
-
 // 显示天气信息
 void displayWeatherInfo() {
   const WeatherInfo& weatherInfo = epdManager.getCurrentWeather();
