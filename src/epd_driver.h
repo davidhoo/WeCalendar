@@ -16,6 +16,8 @@
 #define EPD_DC     16
 #define EPD_RST    17
 #define EPD_BUSY   4
+// int SCK_Pin = 18; 
+// int SDI_Pin = 23; 
 
 // 配置常量
 #define UPDATE_INTERVAL (10 * 60 * 1000)  // 10分钟更新间隔
