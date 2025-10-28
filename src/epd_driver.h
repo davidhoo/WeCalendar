@@ -20,7 +20,7 @@
 // int SDI_Pin = 23; 
 
 // 配置常量
-#define UPDATE_INTERVAL (10 * 60 * 1000)  // 10分钟更新间隔
+#define UPDATE_INTERVAL (30 * 60 * 1000)  // 30分钟更新间隔
 #define RETRY_DELAY 5000                   // 重试延迟5秒
 #define MAX_RETRY_COUNT 3                  // 最大重试次数
 
